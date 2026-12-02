@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poly REST API v1.0</title>
+<style>
+  :root {
+    --ink: #14202b;
+    --muted: #4d6170;
+    --line: #c9d7e2;
+    --paper: #e8f0f5;
+    --card: #f7fbfd;
+    --blue: #0e4d5c;
+    --blue-soft: #d3e8ee;
+    --header: #0c242c;
+    --ok: #14624c;
+    --warn: #8a4b12;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font: 17px/1.55 "Segoe UI", Calibri, sans-serif;
+  }
+  header.banner {
+    background:
+      radial-gradient(1200px 280px at 10% -40%, rgba(120, 196, 196, 0.35), transparent 60%),
+      var(--header);
+    color: #e7f4f6;
+    padding: 2.6rem 1.5rem 2.1rem;
+  }
+  header.banner .wrap, main, nav.toc, footer {
+    max-width: 54rem;
+    margin: 0 auto;
+  }
+  .kicker {
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    color: #8ecfd0;
+    margin: 0 0 0.6rem;
+  }
+  h1 {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-weight: normal;
+    font-size: 2.5rem;
+    line-height: 1.12;
+    margin: 0 0 0.7rem;
+  }
+  header.banner p { margin: 0; max-width: 44rem; color: #d5e8ea; }
+  .firmware {
+    background: #7a1f12;
+    color: #fff8f4;
+    border-bottom: 4px solid #f0c36a;
+  }
+  .firmware .wrap {
+    max-width: 54rem;
+    margin: 0 auto;
+    padding: 1.15rem 1.5rem 1.25rem;
+  }
+  .firmware h2 {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-weight: normal;
+    font-size: 1.45rem;
+    margin: 0 0 0.45rem;
+    color: #fff;
+  }
+  .firmware p { margin: 0.35rem 0; }
+  .firmware strong { color: #ffe08a; }
+  .samples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.3rem;
+  }
+  .samples span {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(180, 220, 220, 0.35);
+    border-radius: 999px;
+    padding: 0.28rem 0.75rem;
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 0.95rem;
+    color: #f4fbff;
+  }
+  nav.toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    padding: 0.9rem 1.5rem;
+    background: #f7fbfd;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  nav.toc a {
+    color: var(--blue);
+    text-decoration: none;
+    font-size: 0.92rem;
+  }
+  nav.toc a:hover { text-decoration: underline; }
+  main { padding: 1.6rem 1.5rem 3rem; }
+  h2 {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-weight: normal;
+    font-size: 1.7rem;
+    margin: 2.3rem 0 0.6rem;
+    padding-top: 0.2rem;
+  }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.4rem; }
+  p { margin: 0.55rem 0; }
+  a { color: var(--blue); }
+  .lead { font-size: 1.08rem; }
+  .card, .note, .warn {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    margin: 1rem 0;
+  }
+  .note { border-left: 4px solid var(--blue); }
+  .warn { border-left: 4px solid var(--warn); background: #fff8f1; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    margin: 0.8rem 0 1.2rem;
+    font-size: 0.95rem;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    background: var(--blue-soft);
+    font-weight: 600;
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  code, .sig, .ex {
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 0.9em;
+  }
+  .sig { color: var(--ink); font-weight: 600; }
+  .ex { color: var(--ok); }
+  ul, ol { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
+  li { margin: 0.28rem 0; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.8rem;
+    margin: 1rem 0;
+  }
+  .grid article {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+  }
+  .grid h3 { margin-top: 0; }
+  .grid p { margin: 0.35rem 0 0; color: var(--muted); }
+  .high { color: var(--ok); font-weight: 600; }
+  .low { color: var(--muted); }
+  footer {
+    padding: 0 1.5rem 2.6rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+<header class="banner">
+  <div class="wrap">
+    <p class="kicker">Crestron SIMPL+ · 4-Series</p>
+    <h1>Poly REST API v1.0</h1>
+    <p>Log in to a Poly Studio G62, G7500, or Studio X and send any VideoOS REST call.</p>
+    <div class="samples">
+      <span>In a Teams meeting</span>
+      <span>Mute the room</span>
+      <span>Reboot the codec</span>
+      <span>Read the raw JSON</span>
+    </div>
+  </div>
+</header>
+<aside class="firmware">
+  <div class="wrap">
+    <h2>Teams and Zoom call status is not available</h2>
+    <p>Poly VideoOS <strong>5.1.0</strong> on the Studio G62 does not report Teams or Zoom call status. In_Meeting_FB will not track a Teams or Zoom meeting on this firmware. Audio level, mute, and basic system info still come back.</p>
+    <p>The next Poly firmware is expected to add Teams and Zoom API support. As of 25 November 2026 there is no release date and no list of what those calls will be.</p>
+  </div>
+</aside>
+<nav class="toc">
+  <a href="#start">Start here</a>
+  <a href="#login">Login</a>
+  <a href="#meeting">In a meeting</a>
+  <a href="#rows">Symbol rows</a>
+  <a href="#digital-in">Digital inputs</a>
+  <a href="#digital-out">Digital outputs</a>
+  <a href="#analog-in">Analog inputs</a>
+  <a href="#analog-out">Analog outputs</a>
+  <a href="#serial-in">Serial inputs</a>
+  <a href="#serial-out">Serial outputs</a>
+  <a href="#parameters">Parameters</a>
+  <a href="#overrides">Overrides</a>
+  <a href="#examples">Examples</a>
+  <a href="#status">Status text</a>
+  <a href="#debug">Debug</a>
+  <a href="#limits">Limits</a>
+</nav>
+<main>
+  <p class="lead"><span class="sig">Poly REST API v1.0</span> talks HTTPS JSON to a Poly codec. <span class="sig">Connect</span> logs in and polls. <span class="sig">Send</span> issues one REST call you name. <span class="sig">In_Meeting_FB</span> is the room-in-use light.</p>
+  <p>This is the Poly VideoOS REST API (<span class="ex">https://codec/rest/...</span>). It is not the older command API. Do not send <span class="ex">button</span>, <span class="ex">notify</span>, <span class="ex">vcbutton</span>, or <span class="ex">hangup</span> through this symbol.</p>
+
+  <div class="warn">
+    <p>4-Series only. Recompile the SIMPL Windows program after you drop in a new <span class="sig">PolyRest_v1.clz</span>, then load that new LPZ. The program folder must not contain <span class="sig">SimplSharpHelperInterface.dll</span>. That file is the compiler's copy. The processor already has its own. Loading the compiler copy wedges the logic engine, and the error log then says the <span class="sig">.sig</span> file is missing.</p>
+  </div>
+
+  <h2 id="start">Start here</h2>
+  <ol>
+    <li>Put <span class="sig">Poly REST API v1.0.usp</span>, <span class="sig">PolyRest_v1.clz</span>, and this HTML file in the same folder. Press F1 on the symbol to open this page.</li>
+    <li>Set <span class="sig">Ip_Address</span>, <span class="sig">User</span>, and <span class="sig">Password</span> to the codec's local admin account. The defaults <span class="ex">192.168.1.50</span>, <span class="ex">admin</span>, and <span class="ex">change-me</span> will not log in.</li>
+    <li>Leave <span class="sig">Allow_Insecure</span> on <span class="ex">Allow self-signed</span>. Leave <span class="sig">Allow_Insecure_Override</span> unwired. A Poly codec certificate is self-signed.</li>
+    <li>Hold <span class="sig">Connect</span> high. <span class="sig">Authenticated_FB</span> and <span class="sig">Connected_FB</span> go high together when <span class="ex">POST /rest/session</span> succeeds. <span class="sig">Status</span> reads <span class="ex">Authenticated</span>, then the poll line.</li>
+    <li>Drop <span class="sig">Connect</span>. The module sends <span class="ex">DELETE /rest/session</span> and <span class="sig">Status</span> reads <span class="ex">Disconnected</span>.</li>
+  </ol>
+
+  <h2 id="login">Login</h2>
+  <p>The codec will not answer a REST call until it has a session. The module posts JSON to <span class="ex">/rest/session</span>:</p>
+  <p><span class="ex">{"user":"admin","password":"…"}</span></p>
+  <p>A good reply has <span class="ex">"success": true</span> and <span class="ex">"isAuthenticated": true</span>. The module keeps the <span class="ex">session_id</span> cookie and, on VideoOS 4.6.2 and 5.1, the <span class="ex">XSRF-TOKEN</span> cookie. POST, PUT, DELETE, and PATCH then send that token in the <span class="ex">X-XSRF-TOKEN</span> header. GET does not need it. A later 401 or 403 logs in once and retries that call.</p>
+  <p>The password is never copied to <span class="sig">Status</span> or to the text console. The console prints the password length only.</p>
+
+  <h2 id="meeting">In a meeting</h2>
+  <p>The published REST guide does not list a field named <span class="ex">inMeeting</span>. While <span class="sig">Connect</span> is high, the default poll reads three paths. <span class="sig">In_Meeting_FB</span> goes high when any of these is true:</p>
+  <ul>
+    <li><span class="ex">GET /rest/conferences</span> has <span class="ex">"isActive": true</span>, or a connection <span class="ex">state</span> of <span class="ex">CONNECTED</span>, <span class="ex">CONNECTING</span>, <span class="ex">RINGING</span>, <span class="ex">INCALL</span>, or <span class="ex">INCOMING</span>. VideoOS 5.1 answers this path with HTTP 404. That is not a failure. The poll keeps the system and audio results and does not raise <span class="sig">Fail_FB</span>.</li>
+    <li><span class="ex">GET /rest/system</span> has a device <span class="ex">state</span> of <span class="ex">INCALL</span>, <span class="ex">INMEETING</span>, or <span class="ex">IN_A_CALL</span>. <span class="ex">READY</span> and <span class="ex">ASLEEP</span> are idle.</li>
+    <li>Either body contains <span class="ex">"inMeeting": true</span>.</li>
+  </ul>
+  <p><span class="ex">GET /rest/audio</span> fills <span class="sig">Muted_FB</span> and <span class="sig">Volume_FB</span>. A failure on audio alone does not raise <span class="sig">Fail_FB</span>.</p>
+  <div class="note">
+    <p>A Teams meeting on a G62 often never appears in <span class="ex">/rest/conferences</span>. The Poly web page sees it on a different channel: <span class="ex">onAppStateChanged</span> for <span class="ex">com.microsoft.skype.teams.ipphone</span>, with <span class="ex">"inMeeting": true</span>. Confirm <span class="sig">In_Meeting_FB</span> on a live codec that is actually in a Teams meeting before a room depends on it. See <a href="#ex-meeting">Example: room in use</a>.</p>
+  </div>
+  <p>If the conference read fails and the system state is <span class="ex">READY</span>, the module leaves the previous <span class="sig">In_Meeting_FB</span> alone. A successful conference read that shows no call drives the light low, unless the system state itself says the codec is in a call.</p>
+
+  <h2 id="rows">Symbol rows</h2>
+  <p>The symbol is a three-column grid: input, parameter, output. Related signals share a row. Blank rows are spacers. Do not restack the symbol.</p>
+  <table>
+    <thead><tr><th>Row</th><th>Input</th><th>Parameter</th><th>Output</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><span class="sig">Connect</span></td><td></td><td><span class="sig">Connected_FB</span></td></tr>
+      <tr><td>2</td><td></td><td></td><td><span class="sig">Authenticated_FB</span></td></tr>
+      <tr><td>3</td><td><span class="sig">Query</span></td><td></td><td><span class="sig">Busy_FB</span></td></tr>
+      <tr><td>4</td><td><span class="sig">Send</span></td><td></td><td><span class="sig">Fail_FB</span></td></tr>
+      <tr><td>5</td><td></td><td></td><td><span class="sig">Response_Ready</span></td></tr>
+      <tr><td>6</td><td></td><td></td><td><span class="sig">In_Meeting_FB</span></td></tr>
+      <tr><td>7</td><td></td><td></td><td><span class="sig">Muted_FB</span></td></tr>
+      <tr><td>8</td><td></td><td></td><td></td></tr>
+      <tr><td>9</td><td><span class="sig">Allow_Insecure_Override</span></td><td><span class="sig">Allow_Insecure</span></td><td></td></tr>
+      <tr><td>10</td><td><span class="sig">Debug</span></td><td></td><td></td></tr>
+      <tr><td>11</td><td><span class="sig">Port_Override</span></td><td><span class="sig">Port</span></td><td></td></tr>
+      <tr><td>12</td><td><span class="sig">Poll_Interval_Override</span></td><td><span class="sig">Poll_Interval</span></td><td></td></tr>
+      <tr><td>13</td><td></td><td><span class="sig">Status_Source</span></td><td></td></tr>
+      <tr><td>14</td><td></td><td></td><td><span class="sig">Response_Code</span></td></tr>
+      <tr><td>15</td><td></td><td></td><td><span class="sig">Volume_FB</span></td></tr>
+      <tr><td>16</td><td></td><td></td><td></td></tr>
+      <tr><td>17</td><td><span class="sig">Ip_Override</span></td><td><span class="sig">Ip_Address</span></td><td><span class="sig">Status</span></td></tr>
+      <tr><td>18</td><td><span class="sig">User_Override</span></td><td><span class="sig">User</span></td><td><span class="sig">System_State</span></td></tr>
+      <tr><td>19</td><td><span class="sig">Password_Override</span></td><td><span class="sig">Password</span></td><td><span class="sig">Call_State</span></td></tr>
+      <tr><td>20</td><td><span class="sig">Status_Path_Override</span></td><td><span class="sig">Status_Path</span></td><td></td></tr>
+      <tr><td>21</td><td></td><td></td><td></td></tr>
+      <tr><td>22</td><td><span class="sig">Path_Override</span></td><td><span class="sig">Command_Path</span></td><td><span class="sig">Response_1</span></td></tr>
+      <tr><td>23</td><td><span class="sig">Method_Override</span></td><td><span class="sig">Http_Method</span></td><td><span class="sig">Response_2</span></td></tr>
+      <tr><td>24</td><td><span class="sig">Body</span></td><td></td><td><span class="sig">Response_3</span></td></tr>
+      <tr><td>25–29</td><td></td><td></td><td><span class="sig">Response_4</span> … <span class="sig">Response_8</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="digital-in">Digital inputs</h2>
+  <table>
+    <thead><tr><th>Signal</th><th>Use it like this</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Connect</span></td>
+        <td>Latch. High logs in and starts the poll. Low logs out, stops the poll, and clears meeting, mute, volume, and the response text. Jam it to <span class="sig">1</span> on a codec that should stay online. Drive it from a room-enable or a maintenance toggle when the processor should let the session go. <span class="sig">Connected_FB</span> is high only while this latch is high and the login succeeded.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Query</span></td>
+        <td>Pulse. One status read, using <span class="sig">Status_Source</span>. Logs in first if there is no session. Does not keep polling after the pulse. <span class="sig">Response_Ready</span> pulses when the read finishes. Use it from a touchpanel Refresh button, or from a stepper when you want a fresh JSON dump without holding <span class="sig">Connect</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Send</span></td>
+        <td>Pulse. Sends <span class="sig">Http_Method</span> (or <span class="sig">Method_Override</span>), <span class="sig">Command_Path</span> (or <span class="sig">Path_Override</span>), and <span class="sig">Body</span>. Logs in first if there is no session. <span class="sig">Response_Ready</span> pulses when the call finishes. The repeating poll does not use this path. See <a href="#ex-mute">Mute</a> and <a href="#ex-reboot">Reboot</a>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Allow_Insecure_Override</span></td>
+        <td>Digital stand-in for <span class="sig">Allow_Insecure</span>. Leave it unwired and the parameter wins. The parameter default allows the self-signed certificate. A <span class="sig">1</span> already high at startup takes over and allows the certificate. After the signal changes once, it stays in charge for the rest of the program. A later <span class="sig">0</span> forces a real certificate check, and a normal Poly codec then fails with <span class="ex">Network error</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Debug</span></td>
+        <td>Latch. High prints each HTTPS step on the processor text console. Lines start with <span class="ex">Poly REST:</span>. Drive it high, then pulse <span class="sig">Connect</span> again so the login is traced. Low stops the prints. See <a href="#debug">Debug</a>.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="digital-out">Digital outputs</h2>
+  <table>
+    <thead><tr><th>Signal</th><th>High while</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Connected_FB</span></td>
+        <td><span class="sig">Connect</span> is high and the session is authenticated. Login failed, or <span class="sig">Connect</span> is low: this output is low. A one-shot <span class="sig">Send</span> can authenticate without raising this light.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Authenticated_FB</span></td>
+        <td>The module holds a session cookie right now. It can be high after <span class="sig">Query</span> or <span class="sig">Send</span> even when <span class="sig">Connect</span> is low. <span class="sig">Connect</span> going low clears it.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Busy_FB</span></td>
+        <td>An HTTP step is in progress. Ignore <span class="sig">In_Meeting_FB</span> changes that arrive in the same logic wave as the rising edge if you need a settled value. The light drops when that step finishes.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Fail_FB</span></td>
+        <td>The last login failed, the last <span class="sig">Send</span> was not HTTP 2xx, or a conference, system, or custom-path read failed. An audio-only failure does not raise it when the meeting reads succeeded. The next success clears it. <span class="sig">Connect</span> going low clears it. Read <span class="sig">Status</span> for the reason.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Response_Ready</span></td>
+        <td>A short pulse after <span class="sig">Query</span> or <span class="sig">Send</span>. The repeating poll updates the other outputs and does not pulse this one. Use the pulse to copy <span class="sig">Response_1</span> into a buffer. Do not use it as the meeting light.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">In_Meeting_FB</span></td>
+        <td>The poll, or a <span class="sig">Send</span> whose body contains the fields, says the codec is in a call or a meeting. See <a href="#meeting">In a meeting</a>. Drive displays, occupancy, or a privacy sign from this output. Confirm it on the live codec first.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Muted_FB</span></td>
+        <td><span class="ex">/rest/audio</span> reported <span class="ex">"muted": true</span>. Stays at the last known value if a later audio read fails. <span class="sig">Connect</span> going low clears it.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="analog-in">Analog inputs</h2>
+  <table>
+    <thead><tr><th>Signal</th><th>Use it like this</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Port_Override</span></td>
+        <td><span class="sig">0d</span> keeps <span class="sig">Port</span> (default <span class="sig">443d</span>). Any other value from <span class="sig">1d</span> to <span class="sig">9999d</span> is the HTTPS port. An Analog Initialize of <span class="sig">443d</span> is the same result as leaving it at <span class="sig">0d</span> with the parameter at 443. Values outside 1–9999 are pulled back inside that range.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Poll_Interval_Override</span></td>
+        <td>Whole seconds. <span class="sig">0d</span> keeps <span class="sig">Poll_Interval</span> (default 5 seconds). <span class="sig">10d</span> polls every 10 seconds. The module clamps the override to 2–120 seconds. This is seconds, not a SIMPL time parameter. Do not feed it a <span class="sig">10s</span> oscillator. Feed it a plain analog.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="analog-out">Analog outputs</h2>
+  <table>
+    <thead><tr><th>Signal</th><th>What the number is</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Response_Code</span></td>
+        <td>The HTTP status of the response now sitting in <span class="sig">Response_1</span>. <span class="sig">200d</span> is success. <span class="sig">401d</span> or <span class="sig">403d</span> is a rejected login or a missing XSRF token. <span class="sig">0d</span> means the call never got an HTTP status. That is a network or certificate failure. <span class="sig">Status</span> then reads <span class="ex">Network error</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Volume_FB</span></td>
+        <td>Codec volume from <span class="ex">/rest/audio</span>, <span class="sig">0d</span>–<span class="sig">100d</span>. This is not a 0–65535 percent. An Analog Scaler is required before a gauge that expects a full-scale analog. <span class="sig">0d</span> is also the value before the first successful audio read, so wait for a poll after <span class="sig">Authenticated_FB</span> before you treat zero as muted volume.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="serial-in">Serial inputs</h2>
+  <p>An empty serial uses the parameter on that row. A serial with any characters replaces the parameter. The module trims the address and the paths. It does not trim a password of spaces you typed on purpose.</p>
+  <table>
+    <thead><tr><th>Signal</th><th>Use it like this</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Ip_Override</span></td>
+        <td>Codec IP, up to 64 characters. Empty uses <span class="sig">Ip_Address</span>. Tie it to an SIO or a file-reader field when the address is chosen at runtime. Changing it while <span class="sig">Connect</span> is high drops the session and logs in again.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">User_Override</span></td>
+        <td>Admin user name, up to 64 characters. Empty uses <span class="sig">User</span>. The usual name is <span class="ex">admin</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Password_Override</span></td>
+        <td>Admin password, up to 64 characters. Empty uses <span class="sig">Password</span>. Prefer the parameter for a fixed room. Use the override when a file or another module supplies the secret. It is not echoed on <span class="sig">Status</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Status_Path_Override</span></td>
+        <td>Poll path used only when <span class="sig">Status_Source</span> is <span class="ex">Status_Path only</span>. Empty uses <span class="sig">Status_Path</span>. A missing leading slash is added. Example: <span class="ex">/rest/audio</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Path_Override</span></td>
+        <td>Path for <span class="sig">Send</span>. Empty uses <span class="sig">Command_Path</span>. Example: <span class="ex">/rest/system/reboot</span>. A missing leading slash is added.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Method_Override</span></td>
+        <td>Method for <span class="sig">Send</span>. Empty uses <span class="sig">Http_Method</span>. Legal words, any letter case: <span class="ex">GET</span>, <span class="ex">POST</span>, <span class="ex">PUT</span>, <span class="ex">DELETE</span>, <span class="ex">PATCH</span>, <span class="ex">HEAD</span>. Anything else sets <span class="sig">Fail_FB</span> and <span class="sig">Status</span> to <span class="ex">Unknown method</span>. The call is not sent.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Body</span></td>
+        <td>JSON body for <span class="sig">Send</span>. There is no parameter. Leave it empty for GET, HEAD, and DELETE. For POST and PUT, put the JSON here. The module stores up to 1024 characters. A touchpanel serial join only delivers 255 of those. Build a longer body in another SIMPL+ module if you need it. Example mute body: <span class="ex">true</span>. Example reboot body: <span class="ex">{"action":"reboot"}</span>.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="serial-out">Serial outputs</h2>
+  <table>
+    <thead><tr><th>Signal</th><th>What you read</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Status</span></td>
+        <td>One short line. Login, poll, and send results land here. See <a href="#status">Status text</a>. Join it to a touchpanel indirect text while you commission the room. Do not parse it for meeting state. Use <span class="sig">In_Meeting_FB</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">System_State</span></td>
+        <td>The codec <span class="ex">state</span> from <span class="ex">/rest/system</span>. Typical idle values are <span class="ex">READY</span> and <span class="ex">ASLEEP</span>. A nested LAN state such as <span class="ex">LAN_UP</span> is skipped when a device state is also present. Empty until a system read succeeds. Cleared when <span class="sig">Connect</span> drops.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Call_State</span></td>
+        <td>The first conference connection state that means a call, or <span class="ex">IDLE</span> when the conference list has none. <span class="ex">CONNECTED</span> is the usual in-call word. Cleared to <span class="ex">IDLE</span> when <span class="sig">Connect</span> drops.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Response_1</span> … <span class="sig">Response_8</span></td>
+        <td>The last body, in order, 255 characters each. <span class="sig">Response_1</span> is the start. Together they hold 2040 characters. A longer body is cut, and a <span class="sig">Send</span> status line then ends with <span class="ex">truncated</span>. A poll stores the conference body when that read ran. Otherwise it stores the system body, or the custom path. The audio body is not copied here during the default poll. The pieces clear when <span class="sig">Connect</span> drops. Join <span class="sig">Response_1</span> to a debugger text field. Concatenate the eight lines in SIMPL+ if you need to parse further.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="parameters">Parameters</h2>
+  <p>Parameters are fixed when you compile. Overrides, where a row has one, replace them at runtime. Change a parameter in the symbol detail and recompile the program.</p>
+  <table>
+    <thead><tr><th>Parameter</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Allow_Insecure</span></td>
+        <td>Allow self-signed</td>
+        <td><span class="ex">Verify certificate</span> checks the codec certificate and fails on a normal Poly box. <span class="ex">Allow self-signed</span> is the setting to ship. The override is described under <a href="#digital-in">Digital inputs</a>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Port</span></td>
+        <td>443</td>
+        <td>HTTPS port, 1–9999. The codec REST port is 443.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Poll_Interval</span></td>
+        <td>5 seconds</td>
+        <td>Time between polls while <span class="sig">Connect</span> is high. Legal range is 2 seconds to 120 seconds. The override is whole seconds. <span class="sig">0d</span> on that analog keeps this parameter.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Status_Source</span></td>
+        <td>Conferences, system, and audio</td>
+        <td>
+          <span class="sig">0d</span> reads <span class="ex">/rest/conferences</span>, <span class="ex">/rest/system</span>, and <span class="ex">/rest/audio</span>.<br>
+          <span class="sig">1d</span> reads conferences only.<br>
+          <span class="sig">2d</span> reads system only.<br>
+          <span class="sig">3d</span> reads <span class="sig">Status_Path</span> only and still looks for <span class="ex">inMeeting</span>, call state, mute, and volume in that one body.
+        </td>
+      </tr>
+      <tr>
+        <td><span class="sig">Ip_Address</span></td>
+        <td>192.168.1.50</td>
+        <td>Codec address used when <span class="sig">Ip_Override</span> is empty. Replace the placeholder before the room ships.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">User</span></td>
+        <td>admin</td>
+        <td>Local admin user for <span class="ex">POST /rest/session</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Password</span></td>
+        <td>change-me</td>
+        <td>Local admin password. Replace it. It is stored in the SIMPL program like any other string parameter.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Status_Path</span></td>
+        <td>/rest/conferences</td>
+        <td>Used only when <span class="sig">Status_Source</span> is <span class="ex">Status_Path only</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Command_Path</span></td>
+        <td>/rest/system</td>
+        <td>Path for <span class="sig">Send</span> when <span class="sig">Path_Override</span> is empty. A safe first command is GET of this path.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Http_Method</span></td>
+        <td>GET</td>
+        <td>Method for <span class="sig">Send</span> when <span class="sig">Method_Override</span> is empty.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="overrides">Overrides</h2>
+  <div class="grid">
+    <article>
+      <h3>Empty serial</h3>
+      <p>Uses the parameter. A blank <span class="sig">Ip_Override</span> is not the address 0.0.0.0. It means "use <span class="sig">Ip_Address</span>."</p>
+    </article>
+    <article>
+      <h3>Analog 0</h3>
+      <p><span class="sig">Port_Override</span> and <span class="sig">Poll_Interval_Override</span> treat <span class="sig">0d</span> as "use the parameter." Zero is not a legal port and not a legal poll time.</p>
+    </article>
+    <article>
+      <h3>Digital TLS</h3>
+      <p><span class="sig">Allow_Insecure_Override</span> does not treat 0 as "use the parameter" after the signal has changed. Leave it unwired if the dropdown should stay in charge.</p>
+    </article>
+  </div>
+
+  <h2 id="examples">Examples</h2>
+
+  <h3 id="ex-meeting">Room in use from a Teams meeting</h3>
+  <p>Goal: <span class="sig">In_Meeting_FB</span> turns the displays on and a privacy sign on while the G62 is in a meeting.</p>
+  <ol>
+    <li>Set <span class="sig">Ip_Address</span>, <span class="sig">User</span>, and <span class="sig">Password</span>. Leave <span class="sig">Status_Source</span> at <span class="ex">Conferences, system, and audio</span>. Leave <span class="sig">Poll_Interval</span> at 5 seconds.</li>
+    <li>Jam <span class="sig">Connect</span> to <span class="sig">1</span>, or OR it with the room processor's "system on" signal if the codec should only be polled while the room is enabled.</li>
+    <li>Run <span class="sig">In_Meeting_FB</span> to the display-on interlock and to the privacy sign. Run <span class="sig">Connected_FB</span> to a small "codec online" indicator. Run <span class="sig">Fail_FB</span> to a service page, with <span class="sig">Status</span> beside it.</li>
+    <li>Place a real Teams call. Watch <span class="sig">Call_State</span> and <span class="sig">System_State</span>. If both stay <span class="ex">IDLE</span> and <span class="ex">READY</span> while the call is up, this codec is not reporting the Teams meeting on the default poll. Do not ship the privacy sign on that light until you have seen it track a call.</li>
+  </ol>
+
+  <h3 id="ex-mute">Mute the microphones</h3>
+  <p>The REST guide mutes with <span class="ex">POST /rest/audio/muted</span> and a JSON boolean.</p>
+  <ol>
+    <li>Hold <span class="sig">Connect</span> high so the session already exists. You can also pulse <span class="sig">Send</span> alone. The module logs in first.</li>
+    <li>Put <span class="ex">POST</span> on <span class="sig">Http_Method</span> or <span class="sig">Method_Override</span>.</li>
+    <li>Put <span class="ex">/rest/audio/muted</span> on <span class="sig">Path_Override</span>.</li>
+    <li>Put <span class="ex">true</span> on <span class="sig">Body</span> to mute, or <span class="ex">false</span> to unmute.</li>
+    <li>Pulse <span class="sig">Send</span>. <span class="sig">Response_Code</span> should land on <span class="sig">200d</span>. The next poll sets <span class="sig">Muted_FB</span> from <span class="ex">/rest/audio</span>. If the POST body itself contains <span class="ex">"muted"</span> and <span class="ex">"volume"</span>, the light updates immediately.</li>
+  </ol>
+  <p>Two SIOs, one for mute and one for unmute, into a Serial I/O or two buffers selected by a toggle, are enough. Pulse <span class="sig">Send</span> from the same button after the serials have propagated. A Serial/Analog One Shot after the SIO, or a Logic Wave Delay of 1, keeps <span class="sig">Send</span> from firing on the old body.</p>
+
+  <h3 id="ex-reboot">Reboot the codec</h3>
+  <ol>
+    <li><span class="sig">Http_Method</span> = <span class="ex">POST</span>.</li>
+    <li><span class="sig">Path_Override</span> = <span class="ex">/rest/system/reboot</span>.</li>
+    <li><span class="sig">Body</span> = <span class="ex">{"action":"reboot"}</span>.</li>
+    <li>Pulse <span class="sig">Send</span> from a press-and-hold on a service page, not from a page-load.</li>
+  </ol>
+  <p>VideoOS 4.6.2 and 5.1 reject this POST without the XSRF token. The module attaches the token from the login. <span class="sig">Response_Code</span> <span class="sig">403d</span> after a fresh login means the codec wanted a token the login did not return. Turn <span class="sig">Debug</span> on and read the cookie names on the console. You want <span class="ex">session_id</span> and <span class="ex">XSRF-TOKEN</span>.</p>
+
+  <h3 id="ex-query">Read system JSON once</h3>
+  <ol>
+    <li>Leave <span class="sig">Connect</span> low if you do not want a repeating poll.</li>
+    <li>Set <span class="sig">Http_Method</span> to <span class="ex">GET</span> and <span class="sig">Command_Path</span> to <span class="ex">/rest/system</span>. Leave <span class="sig">Body</span> empty.</li>
+    <li>Pulse <span class="sig">Send</span>. Or set <span class="sig">Status_Source</span> to <span class="ex">System</span> and pulse <span class="sig">Query</span>.</li>
+    <li>On <span class="sig">Response_Ready</span>, copy <span class="sig">Response_1</span> through <span class="sig">Response_8</span>. <span class="sig">System_State</span> shows <span class="ex">READY</span> or <span class="ex">ASLEEP</span> when that field is in the body.</li>
+  </ol>
+
+  <h3 id="ex-debug">Find out why it will not log in</h3>
+  <ol>
+    <li>Open the processor text console.</li>
+    <li>Drive <span class="sig">Debug</span> high. The console prints <span class="ex">Poly REST: Debug on</span>.</li>
+    <li>Pulse <span class="sig">Connect</span>.</li>
+    <li>Read the lines. A healthy login looks like this:</li>
+  </ol>
+  <div class="card">
+    <p><span class="ex">Poly REST: Connect 192.168.1.50:443 user admin passwordLen 8 tls allow-self-signed</span></p>
+    <p><span class="ex">Poly REST: POST https://192.168.1.50:443/rest/session tls allow-self-signed cookie no xsrf no</span></p>
+    <p><span class="ex">Poly REST: POST /rest/session HTTP 200 … cookies [session_id,XSRF-TOKEN] body hidden</span></p>
+    <p><span class="ex">Poly REST: Login ok HTTP 200 success true isAuthenticated 1</span></p>
+  </div>
+  <table>
+    <thead><tr><th>What you see</th><th>What to change</th></tr></thead>
+    <tbody>
+      <tr><td><span class="ex">passwordLen 0</span></td><td>Both <span class="sig">Password</span> and <span class="sig">Password_Override</span> are empty.</td></tr>
+      <tr><td><span class="ex">No IP address</span></td><td>Both <span class="sig">Ip_Address</span> and <span class="sig">Ip_Override</span> are empty.</td></tr>
+      <tr><td><span class="ex">threw</span> on the POST line</td><td>The processor cannot open HTTPS. Wrong IP, VLAN, or <span class="sig">Allow_Insecure_Override</span> is forcing certificate checks.</td></tr>
+      <tr><td><span class="ex">Login failed HTTP 401</span> or <span class="ex">403</span></td><td>The codec answered. The user or password is wrong.</td></tr>
+      <tr><td><span class="ex">Login rejected</span> with HTTP 200</td><td>The body did not contain <span class="ex">"success": true</span>. Read <span class="sig">Response_1</span>.</td></tr>
+      <tr><td><span class="ex">tls verify</span></td><td>Certificate checking is on. Set <span class="sig">Allow_Insecure</span> to allow self-signed, and leave the override unwired.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="status">Status text</h2>
+  <table>
+    <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><span class="ex">Idle</span></td><td>Nothing has run yet. <span class="sig">Connect</span> has not gone high, and nobody has pulsed <span class="sig">Query</span> or <span class="sig">Send</span>.</td></tr>
+      <tr><td><span class="ex">Authenticated</span></td><td>Login succeeded. The first poll has not finished.</td></tr>
+      <tr><td><span class="ex">Not in meeting. System READY. Call IDLE. Unmuted 40</span></td><td>A poll finished. Meeting light is low. Volume is 40.</td></tr>
+      <tr><td><span class="ex">In meeting. System INCALL. Call CONNECTED. Muted 22</span></td><td>A poll finished. <span class="sig">In_Meeting_FB</span> is high.</td></tr>
+      <tr><td><span class="ex">No IP address</span></td><td>No address to dial.</td></tr>
+      <tr><td><span class="ex">Network error</span></td><td>The HTTPS call threw. Certificate, route, or the codec did not answer. <span class="sig">Response_Code</span> stays <span class="sig">0d</span>. Turn <span class="sig">Debug</span> on for the exception text.</td></tr>
+      <tr><td><span class="ex">Login failed HTTP 401</span></td><td>The codec rejected the account. The number is <span class="sig">Response_Code</span>.</td></tr>
+      <tr><td><span class="ex">Login rejected</span></td><td>HTTP succeeded and the JSON said the login did not.</td></tr>
+      <tr><td><span class="ex">Conferences HTTP 500</span></td><td>The meeting read failed. <span class="sig">Fail_FB</span> is high. System and audio may still have updated.</td></tr>
+      <tr><td><span class="ex">POST /rest/system/reboot HTTP 200</span></td><td>That <span class="sig">Send</span> finished. <span class="ex">truncated</span> on the end means the body was longer than 2040 characters.</td></tr>
+      <tr><td><span class="ex">Unknown method</span></td><td><span class="sig">Method_Override</span> or <span class="sig">Http_Method</span> is not GET, POST, PUT, DELETE, PATCH, or HEAD.</td></tr>
+      <tr><td><span class="ex">Disconnected</span></td><td><span class="sig">Connect</span> went low. Session cleared.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="debug">Debug</h2>
+  <p><span class="sig">Debug</span> high prints the console trace described in <a href="#ex-debug">Find out why it will not log in</a>. Each request line includes the URL, whether TLS verification is on, whether a session cookie and an XSRF token will be sent, the HTTP code, the cookie names, and a short slice of the body. The session response body is not printed. The password is not printed.</p>
+  <p>The repeating poll prints a summary line every interval. Turn <span class="sig">Debug</span> off when you are done so the console stays readable.</p>
+  <p>If the console never shows <span class="ex">Poly REST: Debug on</span>, the program that is running does not contain this module, or <span class="sig">Debug</span> is not actually high. Recompile and reload before you chase the codec.</p>
+
+  <h2 id="limits">Limits</h2>
+  <ul>
+    <li>4-Series processors only. A 3-Series processor will not run this Simpl# library.</li>
+    <li>One codec per symbol. Drop a second symbol for a second codec. They do not share a session.</li>
+    <li>Each HTTPS call gives up after 10 seconds. A long-poll such as <span class="ex">/rest/current/notifications/…?wait=30</span> will look like <span class="ex">Network error</span>. That URL is how the Poly web page learns <span class="ex">inMeeting</span>, and the channel id changes every browser session. It is not a drop-in value for <span class="sig">Status_Path</span> until the module waits longer than the <span class="ex">wait=</span> query.</li>
+    <li><span class="sig">Response_1</span> through <span class="sig">Response_8</span> hold 2040 characters. The codec may return more.</li>
+    <li><span class="sig">Body</span> on a touchpanel join is 255 characters. The module can accept 1024 from another SIMPL+ symbol.</li>
+    <li>The poll does not pulse <span class="sig">Response_Ready</span>. Meeting, mute, volume, and <span class="sig">Status</span> still update.</li>
+    <li>Partner-mode Teams calls are not a documented REST resource. Treat <span class="sig">In_Meeting_FB</span> as unverified until you watch it on that codec.</li>
+  </ul>
+</main>
+<footer>
+  <p>Poly REST API v1.0. Part of the Crestron-Modules catalog. Not affiliated with Crestron Electronics or HP Poly.</p>
+</footer>
+</body>
+</html>

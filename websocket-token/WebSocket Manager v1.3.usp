@@ -1,0 +1,269 @@
+// WebSocket Manager v1.3.usp
+#HELP_BEGIN
+This module simplifies management of WebSocket authentication tokens on a Crestron processor. It allows retrieval, generation, and deletion
+of tokens, which are used for secure authentication in browser-based interfaces (e.g., HTML5 XPanels). It also controls and provides feedback
+for User Page Authentication, a Crestron feature that requires authentication for accessing user web pages.
+
+The module uses an SSH loopback connection to the processor (localhost) with admin credentials to execute elevated console commands. This
+ensures proper privilege escalation. Feedback may take 1-2 seconds due to SSH overhead.
+
+Key Usage Notes:
+- You may place a 1 on the Initialize input to retrieve initial status at boot.
+- Drive other digital inputs separately, with delays between pulses to avoid concurrency issues (TODO: implement CMutex/CEvents for queuing).
+- The generated URL is for direct browser access with token authentication (e.g., for embedding in Zoom Rooms config).
+- If Truncation_Alert_FB is high, shorten Project_Name$ or IPID$ to avoid string overflow (SIMPL+ limit: 255 chars).
+- Admin credentials are required for SSH; defaults to 'admin' with blank password, but customize for security.
+
+Signal Explanations:
+
+DIGITAL_INPUTS:
+- Initialize: Pulse to retrieve the current token and User Page Authentication status. Typically tied to system boot.
+- User_Page_Auth_On: Pulse to enable User Page Authentication (requires user to log in).
+- User_Page_Auth_Off: Pulse to disable User Page Authentication.
+- Retrieve_Token: Pulse to fetch and update the current token feedback.
+- Generate_Token: Pulse to create a new WebSocket token.
+- Delete_Token: Pulse to remove the current WebSocket token.
+- Generate_URL: Pulse to build and output the full authenticated URL based on current token, IP, Project_Name$, and IPID$.
+
+STRING_INPUTS:
+- Project_Name$: The name of the web project folder (e.g., 'MyProject'). Used in URL construction.
+- IPID$: Optional IPID (hex, e.g., '03') for the device in the URL query string.
+
+DIGITAL_OUTPUTS:
+- No_Auth_Token_FB: High if no token is present or retrieval failed; low otherwise.
+- Truncation_Alert_FB: High if the generated URL would exceed 255 characters (SIMPL+ string limit); shorten inputs to resolve.
+- User_Page_Auth_FB: High if User Page Authentication is enabled; low if disabled.
+
+STRING_OUTPUTS:
+- Current_Token$: The current WebSocket token as a string.
+- URL$: The full HTTPS URL with authentication token (e.g., 'https://192.168.1.100/MyProject/index.html?authToken=abc123').
+
+STRING_PARAMETERS:
+- AdminUsername$: SSH username for admin access (default: 'admin').
+- AdminPassword$: SSH password for admin access (default: blank; set securely).
+
+- VERSION HISTORY -
+
+v1.0    12/02/2026   RGW
+- Initial implementation for WebSocket token management using CrestronConsole.SendControlSystemCommand.
+
+v1.1    02/12/2026   RGW
+- Updated to support admin credentials in SIMPL# constructor for SSH-based elevated privileges.
+
+v1.2    02/13/2026   RGW
+- Added User Page Authentication enable/disable and status feedback.
+
+v1.3    02/13/2026   RGW
+- Added webpage URL concatenation. Required adding inputs.
+#HELP_END
+
+/* COMPILER DIRECTIVES */
+
+#SYMBOL_NAME "WebSocket Token Manager v1.3"
+//#HELP_PDF_FILE ""
+//#HINT ""
+//#CATEGORY "0" // Hidden or as needed
+#CATEGORY "12,14,33,41" // System Control, Touchpanel Interface, Program Formatting, Remote System Interface
+#USER_SIMPLSHARP_LIBRARY "Websocket Token Manager"
+#ENABLE_DYNAMIC
+#ENABLE_STACK_CHECKING
+#DEFAULT_VOLATILE
+#ENABLE_TRACE
+
+/* INPUTS & OUTPUTS */
+
+DIGITAL_INPUT	_SKIP_, _SKIP_,
+				_SKIP_,
+				Initialize, _SKIP_,
+				_SKIP_,
+				User_Page_Auth_On, User_Page_Auth_Off,
+				_SKIP_,
+				Retrieve_Token, Generate_Token, Delete_Token,
+				_SKIP_,
+				Generate_URL;
+STRING_INPUT	Project_Name$[64], IPID$[2];
+
+DIGITAL_OUTPUT	_SKIP_, _SKIP_,
+				_SKIP_,
+				No_Auth_Token_FB, Truncation_Alert_FB,
+				_SKIP_,
+				User_Page_Auth_FB, _SKIP_;
+STRING_OUTPUT	_SKIP_,
+				Current_Token$, _SKIP_, _SKIP_,
+				_SKIP_,
+				URL$;
+
+STRING_PARAMETER	AdminUsername$[32], AdminPassword$[64];
+
+/* PROPERTIES */
+
+#BEGIN_PARAMETER_PROPERTIES AdminUsername$
+	propValidUnits = unitString;
+	propDefaultUnit = unitString;
+	propDefaultValue = "admin";
+	propShortDescription = "Administrator username for SSH login";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES AdminPassword$
+	propValidUnits = unitString;
+	propDefaultUnit = unitString;
+	propDefaultValue = "";
+	propShortDescription = "Administrator password for SSH login (leave blank if not needed)";
+#END_PARAMETER_PROPERTIES
+
+/* GLOBAL VARIABLES */
+
+String InstanceName$[64], Token$[255], ErrorText$[255], ProcessorIP$[32];
+WebSocketTokenManager tokenManager;
+
+/* FUNCTIONS */
+
+Function ReportError (Integer level, String errorText$) {
+    String levelStr$[8];
+    SWITCH (level) {
+        CASE (1): { levelStr$ = "Notice"; GenerateUserNotice("[WebSocket Manager v1.3] %s: %s", InstanceName$, errorText$); }
+        CASE (2): { levelStr$ = "Warning"; GenerateUserWarning("[WebSocket Manager v1.3] %s: %s", InstanceName$, errorText$); }
+        CASE (3): { levelStr$ = "Error"; GenerateUserError("[WebSocket Manager v1.3] %s: %s", InstanceName$, errorText$); }
+    }
+    Trace("[%s] %s: %s", levelStr$, InstanceName$, errorText$);
+}
+
+Function TruncAlert () {
+	Integer n;
+	n = Len(ProcessorIP$) + Len(Project_Name$) + Len(IPID$) + Len(Token$) + 31;
+	If (Len(IPID$) > 0)
+		n = n + 6;
+	If (n > 255)
+		Truncation_Alert_FB = 1;
+	Else
+		Truncation_Alert_FB = 0;
+}
+
+Function UpdateURL () {
+	TruncAlert();
+	If (Len(IPID$) > 0)
+		MakeString (URL$, "https://%s/%s/index.html?ipID=%s&authToken=%s", ProcessorIP$, Project_Name$, IPID$, Token$);
+	Else
+		MakeString (URL$, "https://%s/%s/index.html?authToken=%s", ProcessorIP$, Project_Name$, Token$);
+}
+
+/* EVENT HANDLERS */
+
+PUSH Initialize {
+    TRY {
+        Token$ = tokenManager.GetCurrentToken();
+        Current_Token$ = Token$;
+        IF (LEN(Token$) = 0) {
+            No_Auth_Token_FB = 1;
+        } ELSE {
+            No_Auth_Token_FB = 0;
+        }
+        User_Page_Auth_FB = tokenManager.GetUserPageAuthStatus();
+        TruncAlert();
+    }
+    CATCH {
+        MakeString (ErrorText$, "Initialize failed: %s", GetExceptionMessage());
+        ReportError(3, ErrorText$);
+        No_Auth_Token_FB = 1;
+        User_Page_Auth_FB = 0;
+    }
+}
+
+PUSH User_Page_Auth_On {
+    TRY {
+        tokenManager.EnableUserPageAuth();
+        User_Page_Auth_FB = tokenManager.GetUserPageAuthStatus();
+    }
+    CATCH {
+        MakeString (ErrorText$, "EnableUserPageAuth failed: %s", GetExceptionMessage());
+        ReportError(3, ErrorText$);
+        User_Page_Auth_FB = tokenManager.GetUserPageAuthStatus();
+    }
+}
+
+PUSH User_Page_Auth_Off {
+    TRY {
+        tokenManager.DisableUserPageAuth();
+        User_Page_Auth_FB = tokenManager.GetUserPageAuthStatus();
+    }
+    CATCH {
+        MakeString (ErrorText$, "DisableUserPageAuth failed: %s", GetExceptionMessage());
+        ReportError(3, ErrorText$);
+        User_Page_Auth_FB = tokenManager.GetUserPageAuthStatus();
+    }
+}
+
+PUSH Retrieve_Token {
+    TRY {
+        Token$ = tokenManager.GetCurrentToken();
+        Current_Token$ = Token$;
+        IF (LEN(Token$) = 0) {
+            No_Auth_Token_FB = 1;
+            ReportError(2, "No token retrieved during initialization");
+        } ELSE {
+            No_Auth_Token_FB = 0;
+        }
+        TruncAlert();
+    }
+    CATCH {
+        MakeString (ErrorText$, "GetCurrentToken failed: %s", GetExceptionMessage());
+        ReportError(3, ErrorText$);
+        No_Auth_Token_FB = 1;
+    }
+}
+
+PUSH Generate_Token {
+    TRY {
+        Token$ = tokenManager.GenerateToken();
+        Current_Token$ = Token$;
+        IF (LEN(Token$) = 0) {
+            No_Auth_Token_FB = 1;
+            ReportError(2, "Token generation failed or returned empty.");
+        } ELSE {
+            No_Auth_Token_FB = 0;
+        }
+        TruncAlert();
+    }
+    CATCH {
+        MakeString (ErrorText$, "GenerateToken failed: %s", GetExceptionMessage());
+        ReportError(3, ErrorText$);
+        No_Auth_Token_FB = 1;
+    }
+}
+
+PUSH Delete_Token {
+    TRY {
+    	tokenManager.DeleteToken();
+        Token$ = "";
+        Current_Token$ = Token$;
+        No_Auth_Token_FB = 1;
+        TruncAlert();
+    }
+    CATCH {
+        MakeString (ErrorText$, "DeleteToken failed: %s", GetExceptionMessage());
+        ReportError(3, ErrorText$);
+        No_Auth_Token_FB = 1;
+    }
+}
+
+PUSH Generate_URL {
+	UpdateURL();
+}
+
+CHANGE Project_Name$ {
+	TruncAlert();
+}
+
+CHANGE IPID$ {
+	TruncAlert();
+}
+
+/* MAIN */
+
+FUNCTION Main() {
+    InstanceName$ = GetSymbolInstanceName();
+    WaitForInitializationComplete();
+    tokenManager.AdminUsername = AdminUsername$;
+    tokenManager.AdminPassword = AdminPassword$;
+    ProcessorIP$ = tokenManager.ProcessorIP;
+}

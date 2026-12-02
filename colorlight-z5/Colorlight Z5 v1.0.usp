@@ -1,0 +1,479 @@
+#HELP_BEGIN
+Colorlight Z5 video processor, V-Protocol.
+Frames are from the public Bitfocus Companion module for Colorlight processors.
+This module has not been tried on a live Z5.
+
+Wire To_Device and From_Device to a TCP/IP Client, or to a COM port.
+The module does not open the socket.
+TCP port is 9999. Colorlight's usual address is 192.168.1.10.
+RS-232 is listed by Colorlight as 115200 baud, 8 data bits, no parity, 1 stop bit.
+The published frames were captured on TCP. RS-232 is not confirmed here.
+
+Heartbeat_Enable sends the V-Protocol keepalive while it is high.
+The frame is 99 99 00 08 00 00 00 00, every Heartbeat_Interval (default 1.5 seconds).
+Use it on TCP so an idle socket is not dropped. The heartbeat has no device id.
+
+Device_ID is 1 to 64. The frame carries that number minus 1, little-endian.
+Device 1 sends 00 00. Broadcast high sends FF FF to every index.
+
+Feedback is the last command this module sent. Replies are discarded.
+Black_Off_FB, Freeze_Off_FB, and Test_Off_FB start high.
+That is the assumed picture, not a reply from the processor.
+
+Black_On and Black_Off are the black-screen command.
+Freeze_On and Freeze_Off are the freeze command.
+Brightness is 0 to 100. The frame sends percent times 100, little-endian.
+50 percent sends 5000 (88 13). Brightness_Up and Brightness_Down step 1 percent.
+They start at 50 when no level in range has been stored.
+The Brightness analog is stored at startup and is not sent until it changes.
+
+HDMI, DisplayPort, and SDI each send three frames.
+The frames do not pick a window. They use the layer-signal command.
+The Z5 is not in Companion's source map. These marks are the shared
+V-Protocol marks for HDMI 2.0, DisplayPort, and 12G-SDI on other processors.
+The Z5 DisplayPort jack is DP 1.2. Treat the source buttons as untested.
+
+Preset_1 through Preset_8, and Preset_Slot 1 to 16, recall that preset.
+The frame sends the slot minus 1. Slots 9 to 16 light Preset_Active_FB only.
+
+Test_Off, Test_Red, Test_Green, Test_Blue, and Test_White send modes 0 to 4.
+Test_Mode sends 0 to 14:
+0 normal, 1 red, 2 green, 3 blue, 4 white,
+5 horizontal line, 6 vertical line, 7 left slash, 8 right slash, 9 grid,
+10 gradient red, 11 gradient green, 12 gradient blue, 13 gradient white,
+14 black. Mode 14 is the test pattern, not the black-screen command.
+
+Hex_Command sends raw bytes. Use an even number of hex digits.
+Spaces are ignored. It does not change the other feedback.
+
+Window layout, cabinet mapping, calibration, and Art-Net are not wrapped.
+#HELP_END
+
+/* COMPILER DIRECTIVES */
+
+#CATEGORY "24" // TV/Video Projector
+//#CATEGORY "0" // Hidden until this symbol is inside a user module.
+#DEFAULT_VOLATILE
+#ENABLE_STACK_CHECKING
+
+/*
+	Symbol grid. Do not restack.
+	Reference Name is parameter row 1. Do not lead the parameter list with _SKIP_.
+	Heartbeat_Interval shares the row with Heartbeat_Enable.
+	Device_ID shares the row with Broadcast.
+	Each press shares a row with its feedback.
+	Brightness shares a row with Brightness_FB.
+	Preset_Slot shares a row with Preset_Active_FB.
+	Test_Mode shares a row with Test_Mode_FB.
+	Hex_Command shares a row with Last_Command.
+	From_Device shares a row with To_Device.
+*/
+
+/* INPUTS AND OUTPUTS */
+
+DIGITAL_INPUT	_SKIP_,
+				Heartbeat_Enable,
+				_SKIP_,
+				Broadcast,
+				_SKIP_,
+				Black_On, Black_Off,
+				Freeze_On, Freeze_Off,
+				_SKIP_,
+				HDMI, DisplayPort, SDI,
+				_SKIP_,
+				Brightness_Up, Brightness_Down,
+				_SKIP_,
+				Preset_1, Preset_2, Preset_3, Preset_4,
+				Preset_5, Preset_6, Preset_7, Preset_8,
+				_SKIP_,
+				Test_Off, Test_Red, Test_Green, Test_Blue, Test_White;
+ANALOG_INPUT	Brightness, Preset_Slot, Test_Mode;
+STRING_INPUT	_SKIP_, Hex_Command[80], _SKIP_;
+BUFFER_INPUT	From_Device[400];
+
+DIGITAL_OUTPUT	_SKIP_,
+				Heartbeat_FB,
+				_SKIP_,
+				_SKIP_,
+				_SKIP_,
+				Black_On_FB, Black_Off_FB,
+				Freeze_On_FB, Freeze_Off_FB,
+				_SKIP_,
+				HDMI_FB, DisplayPort_FB, SDI_FB,
+				_SKIP_,
+				_SKIP_, _SKIP_,
+				_SKIP_,
+				Preset_1_FB, Preset_2_FB, Preset_3_FB, Preset_4_FB,
+				Preset_5_FB, Preset_6_FB, Preset_7_FB, Preset_8_FB,
+				_SKIP_,
+				Test_Off_FB, Test_Red_FB, Test_Green_FB, Test_Blue_FB, Test_White_FB;
+ANALOG_OUTPUT	Brightness_FB, Preset_Active_FB, Test_Mode_FB;
+STRING_OUTPUT	_SKIP_, Last_Command, _SKIP_, To_Device;
+
+/* PARAMETERS */
+
+INTEGER_PARAMETER	Heartbeat_Interval, _SKIP_, Device_ID;
+
+#BEGIN_PARAMETER_PROPERTIES Heartbeat_Interval
+	propValidUnits = unitTime;
+	propDefaultUnit = unitTime;
+	propBounds = 0.5s, 10s;
+	propDefaultValue = 1.5s;
+	propShortDescription = "Time between heartbeats while Heartbeat_Enable is high.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Device_ID
+	propValidUnits = unitDecimal;
+	propDefaultUnit = unitDecimal;
+	propBounds = 1d, 64d;
+	propDefaultValue = 1d;
+	propShortDescription = "Processor index, 1 to 64. Broadcast sends to every index.";
+#END_PARAMETER_PROPERTIES
+
+/* GLOBALS */
+
+INTEGER Ready, Beating, LastBrightness, LastPreset, LastTest, IdLo, IdHi;
+
+/* FUNCTIONS */
+
+FUNCTION SetId () {
+	INTEGER index;
+	IF (Broadcast = 1) {
+		IdLo = 255;
+		IdHi = 255;
+	}
+	ELSE {
+		index = Device_ID;
+		IF (index < 1) index = 1;
+		IF (index > 64) index = 64;
+		index = index - 1;
+		IdLo = index;
+		IdHi = 0;
+	}
+}
+
+FUNCTION ClearPresets () {
+	Preset_1_FB = 0;
+	Preset_2_FB = 0;
+	Preset_3_FB = 0;
+	Preset_4_FB = 0;
+	Preset_5_FB = 0;
+	Preset_6_FB = 0;
+	Preset_7_FB = 0;
+	Preset_8_FB = 0;
+}
+
+FUNCTION ShowPreset (INTEGER slot) {
+	ClearPresets();
+	Preset_Active_FB = slot;
+	LastPreset = slot;
+	IF (slot = 1) Preset_1_FB = 1;
+	ELSE IF (slot = 2) Preset_2_FB = 1;
+	ELSE IF (slot = 3) Preset_3_FB = 1;
+	ELSE IF (slot = 4) Preset_4_FB = 1;
+	ELSE IF (slot = 5) Preset_5_FB = 1;
+	ELSE IF (slot = 6) Preset_6_FB = 1;
+	ELSE IF (slot = 7) Preset_7_FB = 1;
+	ELSE IF (slot = 8) Preset_8_FB = 1;
+}
+
+FUNCTION ShowTest (INTEGER mode) {
+	Test_Off_FB = 0;
+	Test_Red_FB = 0;
+	Test_Green_FB = 0;
+	Test_Blue_FB = 0;
+	Test_White_FB = 0;
+	Test_Mode_FB = mode;
+	LastTest = mode;
+	IF (mode = 0) Test_Off_FB = 1;
+	ELSE IF (mode = 1) Test_Red_FB = 1;
+	ELSE IF (mode = 2) Test_Green_FB = 1;
+	ELSE IF (mode = 3) Test_Blue_FB = 1;
+	ELSE IF (mode = 4) Test_White_FB = 1;
+}
+
+FUNCTION SendBlack (INTEGER open) {
+	STRING packet[24];
+	SetId();
+	MAKESTRING (packet, "\x10\x10\x00\x12\x00\x00\x00%c%c\x02\x00\x00\x00\x00\x00\x00\x00%c", IdLo, IdHi, open);
+	To_Device = packet;
+	Black_On_FB = (open = 1);
+	Black_Off_FB = (open = 0);
+	IF (open = 1) Last_Command = "Black on";
+	ELSE Last_Command = "Black off";
+}
+
+FUNCTION SendFreeze (INTEGER open) {
+	STRING packet[24];
+	SetId();
+	MAKESTRING (packet, "\x11\x10\x00\x12\x00\x00\x00%c%c\x02\x00\x00\x00\x00\x00\x00\x00%c", IdLo, IdHi, open);
+	To_Device = packet;
+	Freeze_On_FB = (open = 1);
+	Freeze_Off_FB = (open = 0);
+	IF (open = 1) Last_Command = "Freeze on";
+	ELSE Last_Command = "Freeze off";
+}
+
+FUNCTION SendBrightness (INTEGER level) {
+	STRING packet[24];
+	INTEGER scaled, lo, hi;
+	IF (level < 0) RETURN;
+	IF (level > 100) RETURN;
+	SetId();
+	scaled = level * 100;
+	lo = scaled MOD 256;
+	hi = scaled / 256;
+	MAKESTRING (packet, "\x50\x10\x00\x13\x00\x00\x00%c%c\x02\x00\x00\x00\x00\x00\x00\x00%c%c", IdLo, IdHi, lo, hi);
+	To_Device = packet;
+	LastBrightness = level;
+	Brightness_FB = level;
+	MAKESTRING (Last_Command, "Brightness %u", level);
+}
+
+FUNCTION SendPreset (INTEGER slot) {
+	STRING packet[24];
+	INTEGER index;
+	IF (slot < 1) RETURN;
+	IF (slot > 16) RETURN;
+	index = slot - 1;
+	SetId();
+	MAKESTRING (packet, "\x07\x10\x03\x13\x00\x00\x00%c%c\x00\x00\x00\x00\x00\x00\x00\x00%c\x00", IdLo, IdHi, index);
+	To_Device = packet;
+	ShowPreset(slot);
+	MAKESTRING (Last_Command, "Preset %u", slot);
+}
+
+FUNCTION SendTest (INTEGER mode) {
+	STRING packet[24];
+	IF (mode < 0) RETURN;
+	IF (mode > 14) RETURN;
+	SetId();
+	MAKESTRING (packet, "\x12\x10\x00\x12\x00\x00\x00%c%c\x02\x00\x00\x00\x00\x00\x00\x00%c", IdLo, IdHi, mode);
+	To_Device = packet;
+	ShowTest(mode);
+	MAKESTRING (Last_Command, "Test %u", mode);
+}
+
+FUNCTION SendSource (INTEGER which) {
+	STRING packet[32];
+	INTEGER ifaceType, ifaceId, lo, hi;
+	IF (which = 1) {
+		ifaceType = 32;
+		ifaceId = 1;
+		Last_Command = "HDMI";
+	}
+	ELSE IF (which = 2) {
+		ifaceType = 33;
+		ifaceId = 2;
+		Last_Command = "DisplayPort";
+	}
+	ELSE IF (which = 3) {
+		ifaceType = 34;
+		ifaceId = 0;
+		Last_Command = "12G-SDI";
+	}
+	ELSE {
+		RETURN;
+	}
+	SetId();
+	lo = IdLo;
+	hi = IdHi;
+	MAKESTRING (packet, "\x20\x10\x00\x18\x00\x00\x00%c%c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x10\x00\x18\x00%c%c", lo, hi, ifaceType, ifaceId);
+	To_Device = packet;
+	ProcessLogic();
+	MAKESTRING (packet, "\x52\x00\x10\x00\x00\x00%c%c\x00", lo, hi);
+	To_Device = packet;
+	ProcessLogic();
+	MAKESTRING (packet, "\x50\x00\x10\x00\x00\x00%c%c\x00", lo, hi);
+	To_Device = packet;
+	HDMI_FB = (which = 1);
+	DisplayPort_FB = (which = 2);
+	SDI_FB = (which = 3);
+}
+
+INTEGER_FUNCTION Nibble (INTEGER c) {
+	IF ((c >= 48) && (c <= 57)) RETURN (c - 48);
+	IF ((c >= 65) && (c <= 70)) RETURN (c - 55);
+	IF ((c >= 97) && (c <= 102)) RETURN (c - 87);
+	RETURN (255);
+}
+
+FUNCTION SendHex () {
+	STRING raw[80], clean[80], packet[48], one[1];
+	INTEGER i, n, hi, lo, value, count, truncated;
+	raw = Hex_Command;
+	n = LEN(raw);
+	clean = "";
+	truncated = 0;
+	i = 1;
+	WHILE (i <= n) {
+		value = BYTE(raw, i);
+		IF ((value <> 32) && (value <> 9) && (value <> 13) && (value <> 10)) {
+			IF (LEN(clean) >= 80) truncated = 1;
+			ELSE {
+				MAKESTRING (one, "%c", value);
+				clean = clean + one;
+			}
+		}
+		i = i + 1;
+	}
+	IF (truncated = 1) {
+		Last_Command = "Hex rejected";
+		RETURN;
+	}
+	n = LEN(clean);
+	IF (n = 0) RETURN;
+	IF ((n MOD 2) <> 0) {
+		Last_Command = "Hex rejected";
+		RETURN;
+	}
+	packet = "";
+	count = 0;
+	i = 1;
+	WHILE (i < n) {
+		hi = Nibble(BYTE(clean, i));
+		lo = Nibble(BYTE(clean, i + 1));
+		IF ((hi > 15) || (lo > 15)) {
+			Last_Command = "Hex rejected";
+			RETURN;
+		}
+		value = (hi * 16) + lo;
+		/* %s%c keeps a 0x00 byte in the packet length. */
+		MAKESTRING (packet, "%s%c", packet, value);
+		count = count + 1;
+		IF (count > 40) {
+			Last_Command = "Hex rejected";
+			RETURN;
+		}
+		i = i + 2;
+	}
+	To_Device = packet;
+	Last_Command = "Hex command";
+}
+
+FUNCTION HeartbeatTick () {
+	STRING packet[8];
+	INTEGER gap;
+	IF (Heartbeat_Enable = 0) {
+		Beating = 0;
+		Heartbeat_FB = 0;
+		RETURN;
+	}
+	Beating = 1;
+	Heartbeat_FB = 1;
+	MAKESTRING (packet, "\x99\x99\x00\x08\x00\x00\x00\x00");
+	To_Device = packet;
+	gap = Heartbeat_Interval;
+	IF (gap < 50) gap = 50;
+	WAIT (gap) HeartbeatTick();
+}
+
+FUNCTION Drain () {
+	CLEARBUFFER(From_Device);
+}
+
+/* EVENTS */
+
+CHANGE From_Device {
+	Drain();
+}
+
+CHANGE Heartbeat_Enable {
+	IF (Heartbeat_Enable = 1) {
+		IF (Beating = 0) HeartbeatTick();
+	}
+	ELSE Heartbeat_FB = 0;
+}
+
+PUSH Black_On { SendBlack(1); }
+PUSH Black_Off { SendBlack(0); }
+PUSH Freeze_On { SendFreeze(1); }
+PUSH Freeze_Off { SendFreeze(0); }
+
+PUSH HDMI { SendSource(1); }
+PUSH DisplayPort { SendSource(2); }
+PUSH SDI { SendSource(3); }
+
+PUSH Brightness_Up {
+	INTEGER level;
+	IF (Ready = 0) RETURN;
+	IF ((LastBrightness < 0) || (LastBrightness > 100)) level = 50;
+	ELSE level = LastBrightness + 1;
+	IF (level > 100) level = 100;
+	IF (level = LastBrightness) RETURN;
+	SendBrightness(level);
+}
+
+PUSH Brightness_Down {
+	INTEGER level;
+	IF (Ready = 0) RETURN;
+	IF ((LastBrightness < 0) || (LastBrightness > 100)) level = 50;
+	ELSE level = LastBrightness - 1;
+	IF (level < 0) level = 0;
+	IF (level = LastBrightness) RETURN;
+	SendBrightness(level);
+}
+
+PUSH Preset_1 { SendPreset(1); }
+PUSH Preset_2 { SendPreset(2); }
+PUSH Preset_3 { SendPreset(3); }
+PUSH Preset_4 { SendPreset(4); }
+PUSH Preset_5 { SendPreset(5); }
+PUSH Preset_6 { SendPreset(6); }
+PUSH Preset_7 { SendPreset(7); }
+PUSH Preset_8 { SendPreset(8); }
+
+PUSH Test_Off { SendTest(0); }
+PUSH Test_Red { SendTest(1); }
+PUSH Test_Green { SendTest(2); }
+PUSH Test_Blue { SendTest(3); }
+PUSH Test_White { SendTest(4); }
+
+CHANGE Brightness {
+	IF (Ready = 0) RETURN;
+	IF (Brightness = LastBrightness) RETURN;
+	IF (Brightness > 100) RETURN;
+	SendBrightness(Brightness);
+}
+
+CHANGE Preset_Slot {
+	IF (Ready = 0) RETURN;
+	IF (Preset_Slot = LastPreset) RETURN;
+	IF (Preset_Slot < 1) RETURN;
+	IF (Preset_Slot > 16) RETURN;
+	SendPreset(Preset_Slot);
+}
+
+CHANGE Test_Mode {
+	IF (Ready = 0) RETURN;
+	IF (Test_Mode = LastTest) RETURN;
+	IF (Test_Mode > 14) RETURN;
+	SendTest(Test_Mode);
+}
+
+CHANGE Hex_Command {
+	IF (Ready = 0) RETURN;
+	SendHex();
+}
+
+FUNCTION Main () {
+	LastBrightness = -1;
+	LastPreset = -1;
+	LastTest = -1;
+	WaitForInitializationComplete();
+	LastBrightness = Brightness;
+	LastPreset = Preset_Slot;
+	LastTest = Test_Mode;
+	Black_On_FB = 0;
+	Black_Off_FB = 1;
+	Freeze_On_FB = 0;
+	Freeze_Off_FB = 1;
+	Test_Off_FB = 1;
+	Test_Red_FB = 0;
+	Test_Green_FB = 0;
+	Test_Blue_FB = 0;
+	Test_White_FB = 0;
+	Test_Mode_FB = 0;
+	Ready = 1;
+	IF ((Heartbeat_Enable = 1) && (Beating = 0)) HeartbeatTick();
+}

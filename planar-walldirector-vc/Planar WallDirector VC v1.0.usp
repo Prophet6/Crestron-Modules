@@ -1,0 +1,476 @@
+#HELP_BEGIN
+Planar WallDirector video controller, including the VC4H-BP+.
+Protocol: Planar RPS and Video Controller RS232 User Manual 020-1332-00I.
+This module has not been tried on a live controller.
+
+Wire To_Device and From_Device to a COM port, or to a TCP/IP Client.
+TCP and UDP port 57 use the same commands. Turn the port on in WallDirector
+Security Settings before using it. The service is raw TCP, not Telnet.
+The manual's example address is 192.168.0.12. The live address is on the
+controller front panel.
+
+RS-232 is 19200 baud, 8 data bits, no parity, 1 stop bit, no flow control.
+The controller jack is RJ45.
+Planar pin 3 is Tx, pin 6 is Rx, and pins 4 and 5 are ground.
+Crestron COM pin 2 (Rx) goes to Planar pin 3.
+Crestron COM pin 3 (Tx) goes to Planar pin 6.
+Crestron COM pin 5 goes to Planar pin 4 or pin 5.
+
+Commands end with a carriage return. The controller answers with a colon:
+SYSTEM.POWER=ON
+SYSTEM.POWER:ON
+An action answers with @ACK. A rejected command answers with ^NAK.
+A bad command answers with !ERR and an error number.
+
+Power_Off_FB starts high. Power feedback changes only when the controller
+answers SYSTEM.POWER. ON, ENABLE, YES, TRUE, and 1 are on. OFF, DISABLE,
+NO, FALSE, and 0 are off.
+
+HDMI 1 through 4 and DisplayPort send QCONFIG for the Controller parameter.
+Controller 1 sends QCONFIG=VC1.IN1 through VC1.IN4, and QCONFIG=VC1.DP.
+That sets the Big Picture source for the wall.
+
+Preset 1 through 8 send PRESET.RECALL for that slot.
+Preset_Slot recalls any slot from 1 to 999 when the analog changes.
+Preset_Save stores the current layout in Preset_Slot.
+Preset_Active_FB is 0 when no preset is active.
+Preset_Name is the name of the active slot.
+
+Brightness is WALL.BRIGHTNESS, 0 to 100.
+Direct_Command sends one protocol line. Do not add a carriage return.
+Last_Response is the last line received.
+#HELP_END
+
+/* COMPILER DIRECTIVES */
+
+#CATEGORY "24" // TV/Video Projector
+#DEFAULT_VOLATILE
+#ENABLE_STACK_CHECKING
+
+/*
+	Symbol grid. Do not restack.
+	Poll_Interval shares the row with Poll_Enable.
+	Controller shares the row with HDMI_1.
+	Each source press shares a row with its feedback.
+	Each preset press shares a row with its feedback.
+	Brightness shares a row with Brightness_FB.
+	Preset_Slot shares a row with Preset_Active_FB.
+	Direct_Command shares a row with Preset_Name.
+	From_Device shares a row with To_Device.
+*/
+
+/* INPUTS AND OUTPUTS */
+
+DIGITAL_INPUT	_SKIP_, _SKIP_,
+				Poll_Enable,
+				_SKIP_,
+				Power_On, Power_Off,
+				_SKIP_,
+				HDMI_1, HDMI_2, HDMI_3, HDMI_4, DisplayPort,
+				_SKIP_,
+				Brightness_Up, Brightness_Down,
+				_SKIP_,
+				Preset_1, Preset_2, Preset_3, Preset_4,
+				Preset_5, Preset_6, Preset_7, Preset_8,
+				_SKIP_,
+				Preset_Save;
+ANALOG_INPUT	Brightness, Preset_Slot;
+STRING_INPUT	_SKIP_, _SKIP_, Direct_Command[200];
+BUFFER_INPUT	From_Device[400];
+
+DIGITAL_OUTPUT	_SKIP_, _SKIP_,
+				Polling_FB,
+				_SKIP_,
+				Power_On_FB, Power_Off_FB,
+				_SKIP_,
+				HDMI_1_FB, HDMI_2_FB, HDMI_3_FB, HDMI_4_FB, DisplayPort_FB,
+				_SKIP_,
+				_SKIP_, _SKIP_,
+				_SKIP_,
+				Preset_1_FB, Preset_2_FB, Preset_3_FB, Preset_4_FB,
+				Preset_5_FB, Preset_6_FB, Preset_7_FB, Preset_8_FB,
+				_SKIP_,
+				_SKIP_;
+ANALOG_OUTPUT	Brightness_FB, Preset_Active_FB;
+STRING_OUTPUT	Preset_Name, _SKIP_, Last_Response, To_Device;
+
+/* PARAMETERS */
+
+INTEGER_PARAMETER	Controller, Poll_Interval;
+
+#BEGIN_PARAMETER_PROPERTIES Controller
+	propValidUnits = unitDecimal;
+	propDefaultUnit = unitDecimal;
+	propBounds = 1d, 64d;
+	propDefaultValue = 1d;
+	propShortDescription = "Video controller number used in QCONFIG. 1 sends VC1.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Poll_Interval
+	propValidUnits = unitTime;
+	propDefaultUnit = unitTime;
+	propBounds = 1.0s, 30.0s;
+	propDefaultValue = 2.0s;
+	propShortDescription = "Time between status queries while Poll_Enable is high.";
+#END_PARAMETER_PROPERTIES
+
+/* GLOBALS */
+
+INTEGER Ready, Polling, PollStep, LastBrightness, LastPreset, LastActive;
+STRING Line[200], Name[80], Value[120], Modifier[40];
+
+/* FUNCTIONS */
+
+FUNCTION SendLine (STRING body) {
+	STRING packet[200];
+	MAKESTRING (packet, "%s\r", body);
+	To_Device = packet;
+}
+
+STRING_FUNCTION TrimLeft (STRING raw) {
+	STRING out[120];
+	INTEGER guard;
+	out = raw;
+	guard = 0;
+	WHILE ((LEN(out) > 0) && (BYTE(out, 1) = 32) && (guard < 8)) {
+		out = RIGHT(out, LEN(out) - 1);
+		guard = guard + 1;
+	}
+	RETURN (out);
+}
+
+INTEGER_FUNCTION FlagOn (STRING token) {
+	STRING t[24];
+	t = UPPER(token);
+	IF (t = "ON") RETURN (1);
+	IF (t = "1") RETURN (1);
+	IF (t = "TRUE") RETURN (1);
+	IF (t = "YES") RETURN (1);
+	IF (t = "ENABLE") RETURN (1);
+	RETURN (0);
+}
+
+INTEGER_FUNCTION FlagOff (STRING token) {
+	STRING t[24];
+	t = UPPER(token);
+	IF (t = "OFF") RETURN (1);
+	IF (t = "0") RETURN (1);
+	IF (t = "FALSE") RETURN (1);
+	IF (t = "NO") RETURN (1);
+	IF (t = "DISABLE") RETURN (1);
+	RETURN (0);
+}
+
+FUNCTION ClearSources () {
+	HDMI_1_FB = 0;
+	HDMI_2_FB = 0;
+	HDMI_3_FB = 0;
+	HDMI_4_FB = 0;
+	DisplayPort_FB = 0;
+}
+
+FUNCTION ClearPresets () {
+	Preset_1_FB = 0;
+	Preset_2_FB = 0;
+	Preset_3_FB = 0;
+	Preset_4_FB = 0;
+	Preset_5_FB = 0;
+	Preset_6_FB = 0;
+	Preset_7_FB = 0;
+	Preset_8_FB = 0;
+}
+
+FUNCTION RequestName (INTEGER slot) {
+	STRING body[40];
+	IF ((slot < 1) || (slot > 999)) RETURN;
+	MAKESTRING (body, "PRESET.NAME(%u)?", slot);
+	SendLine(body);
+}
+
+FUNCTION ShowPreset (INTEGER slot) {
+	ClearPresets();
+	Preset_Active_FB = slot;
+	IF (Preset_Slot = slot) LastPreset = slot;
+	IF (slot = 1) Preset_1_FB = 1;
+	else if (slot = 2) Preset_2_FB = 1;
+	else if (slot = 3) Preset_3_FB = 1;
+	else if (slot = 4) Preset_4_FB = 1;
+	else if (slot = 5) Preset_5_FB = 1;
+	else if (slot = 6) Preset_6_FB = 1;
+	else if (slot = 7) Preset_7_FB = 1;
+	else if (slot = 8) Preset_8_FB = 1;
+	IF (slot <> LastActive) {
+		LastActive = slot;
+		IF (slot = 0) {
+			Preset_Name = "";
+		}
+		else {
+			RequestName(slot);
+		}
+	}
+}
+
+FUNCTION SendRecall (INTEGER slot) {
+	STRING body[40];
+	IF ((slot < 1) || (slot > 999)) RETURN;
+	MAKESTRING (body, "PRESET.RECALL(%u)", slot);
+	SendLine(body);
+}
+
+FUNCTION SendBigPicture (STRING which) {
+	STRING body[48];
+	INTEGER id;
+	id = Controller;
+	IF (id < 1) id = 1;
+	MAKESTRING (body, "QCONFIG=VC%u.%s", id, which);
+	SendLine(body);
+}
+
+FUNCTION ApplyPower () {
+	IF (FlagOn(Value) = 1) {
+		Power_On_FB = 1;
+		Power_Off_FB = 0;
+	}
+	else if (FlagOff(Value) = 1) {
+		Power_On_FB = 0;
+		Power_Off_FB = 1;
+	}
+}
+
+FUNCTION ApplyBrightness () {
+	INTEGER level;
+	IF (LEN(Value) = 0) RETURN;
+	level = ATOI(Value);
+	IF (level < 0) RETURN;
+	IF (level > 100) RETURN;
+	LastBrightness = level;
+	Brightness_FB = level;
+}
+
+FUNCTION ApplySource () {
+	STRING token[40], want[24];
+	INTEGER id;
+	ClearSources();
+	token = UPPER(Value);
+	id = Controller;
+	IF (id < 1) id = 1;
+	MAKESTRING (want, "VC%u.IN1", id);
+	IF ((token = want) || (token = "IN1")) HDMI_1_FB = 1;
+	MAKESTRING (want, "VC%u.IN2", id);
+	IF ((token = want) || (token = "IN2")) HDMI_2_FB = 1;
+	MAKESTRING (want, "VC%u.IN3", id);
+	IF ((token = want) || (token = "IN3")) HDMI_3_FB = 1;
+	MAKESTRING (want, "VC%u.IN4", id);
+	IF ((token = want) || (token = "IN4")) HDMI_4_FB = 1;
+	MAKESTRING (want, "VC%u.DP", id);
+	IF ((token = want) || (token = "DP")) DisplayPort_FB = 1;
+}
+
+FUNCTION ApplyAck (STRING text) {
+	INTEGER open, close, slot;
+	STRING head[80];
+	head = UPPER(text);
+	IF (FIND("PRESET.RECALL", head) <> 1) RETURN;
+	open = FIND("(", text);
+	close = FIND(")", text);
+	IF ((open < 1) || (close < open)) RETURN;
+	slot = ATOI(MID(text, open + 1, close - open - 1));
+	IF ((slot < 1) || (slot > 999)) RETURN;
+	ShowPreset(slot);
+}
+
+FUNCTION Unquote () {
+	INTEGER n;
+	n = LEN(Value);
+	IF (n < 2) RETURN;
+	IF ((BYTE(Value, 1) = 34) && (BYTE(Value, n) = 34)) {
+		Value = MID(Value, 2, n - 2);
+	}
+}
+
+FUNCTION ParseLine (STRING raw) {
+	INTEGER n, colon, open, close;
+	STRING text[200];
+	text = raw;
+	n = LEN(text);
+	IF (n = 0) RETURN;
+	IF ((BYTE(text, n) = 13) || (BYTE(text, n) = 10) || (BYTE(text, n) = 59)) {
+		text = LEFT(text, n - 1);
+	}
+	IF (LEN(text) = 0) RETURN;
+	Last_Response = text;
+	IF (FIND("!ERR", text) > 0) RETURN;
+	IF (FIND("^NAK", text) > 0) RETURN;
+	IF (FIND("@ACK", text) > 0) {
+		ApplyAck(text);
+		RETURN;
+	}
+	colon = FIND(":", text);
+	IF (colon < 2) RETURN;
+	Name = UPPER(LEFT(text, colon - 1));
+	Value = TrimLeft(MID(text, colon + 1, 120));
+	Unquote();
+	Modifier = "";
+	open = FIND("(", Name);
+	close = FIND(")", Name);
+	IF ((open > 1) && (close > open)) {
+		Modifier = MID(Name, open + 1, close - open - 1);
+		Name = LEFT(Name, open - 1);
+	}
+	IF (Name = "SYSTEM.POWER") {
+		ApplyPower();
+	}
+	else if (Name = "WALL.BRIGHTNESS") {
+		ApplyBrightness();
+	}
+	else if (Name = "PRESET.ACTIVE") {
+		IF (LEN(Value) > 0) {
+			n = ATOI(Value);
+			IF ((n >= 0) && (n <= 999)) ShowPreset(n);
+		}
+	}
+	else if (Name = "PRESET.NAME") {
+		IF (ATOI(Modifier) = Preset_Active_FB) {
+			Preset_Name = Value;
+		}
+	}
+	else if (Name = "QCONFIG") {
+		ApplySource();
+	}
+}
+
+FUNCTION Drain () {
+	INTEGER cr, lf, semi, mark;
+	WHILE (1) {
+		cr = FIND("\r", From_Device);
+		lf = FIND("\n", From_Device);
+		semi = FIND(";", From_Device);
+		mark = 0;
+		IF (cr > 0) mark = cr;
+		IF ((lf > 0) && ((mark = 0) || (lf < mark))) mark = lf;
+		IF ((semi > 0) && ((mark = 0) || (semi < mark))) mark = semi;
+		IF (mark = 0) RETURN;
+		IF (mark = cr) {
+			Line = REMOVE("\r", From_Device);
+		}
+		ELSE {
+			IF (mark = lf) {
+				Line = REMOVE("\n", From_Device);
+			}
+			ELSE {
+				Line = REMOVE(";", From_Device);
+			}
+		}
+		ParseLine(Line);
+	}
+}
+
+FUNCTION PollTick () {
+	IF (Poll_Enable = 0) {
+		Polling = 0;
+		Polling_FB = 0;
+		RETURN;
+	}
+	Polling = 1;
+	Polling_FB = 1;
+	PollStep = PollStep + 1;
+	IF (PollStep > 4) PollStep = 1;
+	IF (PollStep = 1) {
+		SendLine("SYSTEM.POWER?");
+	}
+	else if (PollStep = 2) {
+		SendLine("WALL.BRIGHTNESS?");
+	}
+	else if (PollStep = 3) {
+		SendLine("PRESET.ACTIVE?");
+	}
+	else if (PollStep = 4) {
+		SendLine("QCONFIG?");
+	}
+	WAIT (Poll_Interval) PollTick();
+}
+
+/* EVENTS */
+
+CHANGE From_Device {
+	Drain();
+}
+
+CHANGE Poll_Enable {
+	IF ((Poll_Enable = 1) && (Polling = 0)) PollTick();
+}
+
+PUSH Power_On {
+	SendLine("SYSTEM.POWER=ON");
+}
+
+PUSH Power_Off {
+	SendLine("SYSTEM.POWER=OFF");
+}
+
+PUSH HDMI_1 { SendBigPicture("IN1"); }
+PUSH HDMI_2 { SendBigPicture("IN2"); }
+PUSH HDMI_3 { SendBigPicture("IN3"); }
+PUSH HDMI_4 { SendBigPicture("IN4"); }
+PUSH DisplayPort { SendBigPicture("DP"); }
+
+PUSH Brightness_Up { SendLine("WALL.BRIGHTNESS+"); }
+PUSH Brightness_Down { SendLine("WALL.BRIGHTNESS-"); }
+
+PUSH Preset_1 { SendRecall(1); }
+PUSH Preset_2 { SendRecall(2); }
+PUSH Preset_3 { SendRecall(3); }
+PUSH Preset_4 { SendRecall(4); }
+PUSH Preset_5 { SendRecall(5); }
+PUSH Preset_6 { SendRecall(6); }
+PUSH Preset_7 { SendRecall(7); }
+PUSH Preset_8 { SendRecall(8); }
+
+PUSH Preset_Save {
+	STRING body[40];
+	IF ((Preset_Slot < 1) || (Preset_Slot > 999)) RETURN;
+	MAKESTRING (body, "PRESET.SAVE(%u)", Preset_Slot);
+	SendLine(body);
+}
+
+CHANGE Brightness {
+	STRING body[40];
+	IF (Ready = 0) RETURN;
+	IF (Brightness = LastBrightness) RETURN;
+	IF (Brightness > 100) RETURN;
+	LastBrightness = Brightness;
+	MAKESTRING (body, "WALL.BRIGHTNESS=%u", Brightness);
+	SendLine(body);
+}
+
+CHANGE Preset_Slot {
+	IF (Ready = 0) RETURN;
+	IF (Preset_Slot = LastPreset) RETURN;
+	LastPreset = Preset_Slot;
+	SendRecall(Preset_Slot);
+}
+
+CHANGE Direct_Command {
+	STRING body[200];
+	INTEGER n;
+	IF (Ready = 0) RETURN;
+	body = Direct_Command;
+	n = LEN(body);
+	IF (n = 0) RETURN;
+	IF ((BYTE(body, n) = 13) || (BYTE(body, n) = 10)) {
+		body = LEFT(body, n - 1);
+	}
+	IF (LEN(body) = 0) RETURN;
+	SendLine(body);
+}
+
+FUNCTION Main () {
+	LastActive = -1;
+	WaitForInitializationComplete();
+	LastBrightness = Brightness;
+	LastPreset = Preset_Slot;
+	Power_On_FB = 0;
+	Power_Off_FB = 1;
+	Ready = 1;
+	IF ((Poll_Enable = 1) && (Polling = 0)) PollTick();
+}

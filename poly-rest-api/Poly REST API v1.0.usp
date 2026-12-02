@@ -1,0 +1,349 @@
+#HELP_BEGIN
+- VERSION HISTORY ------------------------------------------------------------------
+
+v1.0  11/24/2026  RGW / AI
+- Poly VideoOS REST for a Studio G62 (also G7500 and Studio X). 4-Series only.
+- Not the old command API (button, notify, vcbutton, hangup).
+- Connect logs in with POST /rest/session. User and password are parameters.
+  A non-empty serial override replaces that parameter. Port_Override 0 uses Port.
+- VideoOS 4.6.2 and 5.1 need the XSRF cookie on POST, PUT, DELETE, and PATCH.
+  The module stores session_id and XSRF-TOKEN from the login response.
+- Send posts Method + Path + Body. Query reads status once. Connect high polls.
+- VideoOS 5.1.0 on the Studio G62 does not report Teams or Zoom call status.
+  In_Meeting_FB will not track those meetings on this firmware. The next Poly
+  release is expected to add that API. No date and no details as of 11/25/2026.
+- In_Meeting_FB still goes high if a poll sees conference isActive, a connected
+  call, a system state such as INCALL, or a JSON inMeeting value of true.
+- Response_1 through Response_8 are the last body, 255 characters each.
+- Allow_Insecure defaults On because the codec certificate is self-signed.
+  Leave Allow_Insecure_Override unwired to keep that. A jammed 0 forces verify.
+- Debug high prints each HTTPS step on the processor console. The password
+  and session token are left out. Drive Debug high, then pulse Connect again.
+- Startup fix: no timers are created while the program is loading, and the
+  compiler SimplSharpHelperInterface.dll is not packed into the program.
+  Recompile the SIMPL Windows program and load the new LPZ.
+- Press F1 for Poly REST API v1.0.html. Leave that file next to this module.
+- //#CATEGORY "0" stays commented until this symbol is inside a user module.
+#HELP_END
+
+/* COMPILER DIRECTIVES */
+
+#HELP_PDF_FILE "Poly REST API v1.0.html"
+//#CATEGORY "0" // Hidden until this symbol is inside a user module
+#DEFAULT_VOLATILE
+#ENABLE_STACK_CHECKING
+#USER_SIMPLSHARP_LIBRARY "PolyRest_v1"
+
+/*
+	Symbol grid. Do not restack.
+	Rows 1-7 are Connect, Query, and Send beside the feedbacks.
+	Row 8 is blank. Row 9 is Allow_Insecure beside its override.
+	Row 10 is Debug. It has no parameter and no feedback.
+	Rows 11-13 are Port, Poll_Interval, and Status_Source.
+	Rows 14-15 are Response_Code and Volume_FB. Row 16 is blank.
+	Rows 17-19 are the address and login strings beside Status, System_State,
+	and Call_State. Row 20 is Status_Path. Row 21 is blank.
+	Rows 22-24 are the generic command. Response_1 starts on the path row.
+*/
+
+/* INPUTS & OUTPUTS */
+
+DIGITAL_INPUT	Connect, _SKIP_, Query, Send, _SKIP_, Debug, _SKIP_, _SKIP_, Allow_Insecure_Override;
+ANALOG_INPUT	Port_Override, Poll_Interval_Override, _SKIP_, _SKIP_, _SKIP_, _SKIP_, _SKIP_;
+STRING_INPUT	Ip_Override[64], User_Override[64], Password_Override[64], Status_Path_Override[255],
+				Path_Override[255], Method_Override[16], Body[1024];
+
+DIGITAL_OUTPUT	Connected_FB, Authenticated_FB, Busy_FB, Fail_FB, Response_Ready, In_Meeting_FB, Muted_FB, _SKIP_, _SKIP_, _SKIP_;
+ANALOG_OUTPUT	_SKIP_, _SKIP_, _SKIP_, Response_Code, Volume_FB, _SKIP_;
+STRING_OUTPUT	_SKIP_, _SKIP_, _SKIP_, _SKIP_, _SKIP_, _SKIP_, _SKIP_,
+				Status, System_State, Call_State,
+				_SKIP_,
+				Response_1, Response_2, Response_3, Response_4,
+				Response_5, Response_6, Response_7, Response_8;
+
+INTEGER_PARAMETER	_SKIP_, _SKIP_, _SKIP_, _SKIP_, _SKIP_, _SKIP_, _SKIP_, _SKIP_,
+					Allow_Insecure, Port, Poll_Interval, Status_Source;
+STRING_PARAMETER	_SKIP_, _SKIP_, _SKIP_, _SKIP_,
+					Ip_Address[64], User[64], Password[64], Status_Path[255],
+					Command_Path[255], Http_Method[16];
+
+/* PROPERTIES */
+
+#BEGIN_PARAMETER_PROPERTIES Allow_Insecure
+	propValidUnits = unitDecimal;
+	propDefaultUnit = unitDecimal;
+	propDefaultValue = 1d;
+	propList = {0d, "Verify certificate"},
+			   {1d, "Allow self-signed"};
+	propShortDescription = "On for a normal Poly codec certificate. Unwired override uses this.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Port
+	propValidUnits = unitDecimal;
+	propDefaultUnit = unitDecimal;
+	propBounds = 1d, 9999d;
+	propDefaultValue = 443d;
+	propShortDescription = "HTTPS port. Override analog 0 uses this.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Poll_Interval
+	propValidUnits = unitTime;
+	propDefaultUnit = unitTime;
+	propBounds = 2s, 120s;
+	propDefaultValue = 5s;
+	propShortDescription = "Time between status polls while Connect is high. Override analog is seconds. 0 uses this.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Status_Source
+	propValidUnits = unitDecimal;
+	propDefaultUnit = unitDecimal;
+	propDefaultValue = 0d;
+	propList = {0d, "Conferences, system, and audio"},
+			   {1d, "Conferences"},
+			   {2d, "System"},
+			   {3d, "Status_Path only"};
+	propShortDescription = "What the poll reads. Audio is best-effort and does not set Fail_FB.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Ip_Address
+	propValidUnits = unitString;
+	propDefaultUnit = unitString;
+	propDefaultValue = "192.168.1.50";
+	propShortDescription = "Codec IP address. A non-empty Ip_Override replaces this.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES User
+	propValidUnits = unitString;
+	propDefaultUnit = unitString;
+	propDefaultValue = "admin";
+	propShortDescription = "Local admin user for POST /rest/session.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Password
+	propValidUnits = unitString;
+	propDefaultUnit = unitString;
+	propDefaultValue = "change-me";
+	propShortDescription = "Local admin password. Not copied to Status.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Status_Path
+	propValidUnits = unitString;
+	propDefaultUnit = unitString;
+	propDefaultValue = "/rest/conferences";
+	propShortDescription = "Used when Status_Source is Status_Path only. Leading slash is added if missing.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Command_Path
+	propValidUnits = unitString;
+	propDefaultUnit = unitString;
+	propDefaultValue = "/rest/system";
+	propShortDescription = "Path for Send. A non-empty Path_Override replaces this.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Http_Method
+	propValidUnits = unitString;
+	propDefaultUnit = unitString;
+	propDefaultValue = "GET";
+	propShortDescription = "GET, POST, PUT, DELETE, PATCH, or HEAD. Empty Method_Override uses this.";
+#END_PARAMETER_PROPERTIES
+
+/* GLOBAL VARIABLES */
+
+INTEGER InsecureHeld, InsecureValue, PortValue, PollValue, SourceValue, Level;
+STRING IpBuf[64], UserBuf[64], PasswordBuf[64], PathBuf[255], MethodBuf[16], StatusPathBuf[255],
+	   StatusBuf[255], SystemBuf[64], CallBuf[64],
+	   ResponseBuf1[255], ResponseBuf2[255], ResponseBuf3[255], ResponseBuf4[255],
+	   ResponseBuf5[255], ResponseBuf6[255], ResponseBuf7[255], ResponseBuf8[255], Scratch[255];
+PolyRest Core;
+
+/* FUNCTIONS */
+
+STRING_FUNCTION Pick(STRING choice, STRING fallback) {
+	If (len(choice) > 0)
+		Return (choice);
+	Return (fallback);
+}
+
+FUNCTION PushSetup() {
+	InsecureValue = Allow_Insecure;
+	If (InsecureHeld = 1)
+		InsecureValue = Allow_Insecure_Override;
+
+	PortValue = Port;
+	If (Port_Override <> 0)
+		PortValue = Port_Override;
+	If (PortValue < 1)
+		PortValue = 443;
+	If (PortValue > 9999)
+		PortValue = 9999;
+
+	PollValue = Poll_Interval / 100;
+	If (PollValue < 2)
+		PollValue = 2;
+	If (Poll_Interval_Override <> 0)
+		PollValue = Poll_Interval_Override;
+	If (PollValue < 2)
+		PollValue = 2;
+	If (PollValue > 120)
+		PollValue = 120;
+
+	SourceValue = Status_Source;
+	If (SourceValue < 0)
+		SourceValue = 0;
+	If (SourceValue > 3)
+		SourceValue = 0;
+
+	IpBuf = Pick(Ip_Override, Ip_Address);
+	UserBuf = Pick(User_Override, User);
+	PasswordBuf = Pick(Password_Override, Password);
+	PathBuf = Pick(Path_Override, Command_Path);
+	MethodBuf = Pick(Method_Override, Http_Method);
+	StatusPathBuf = Pick(Status_Path_Override, Status_Path);
+
+	Core.SetTarget(IpBuf, PortValue, UserBuf, PasswordBuf, InsecureValue);
+	Core.SetPoll(PollValue, SourceValue, StatusPathBuf);
+	Core.SetCommand(MethodBuf, PathBuf, Body);
+}
+
+FUNCTION CopyText() {
+	/* A string output propagates on every assign. The buffer keeps the last value written. */
+	Scratch = Core.StatusText();
+	If (Scratch <> StatusBuf) {
+		StatusBuf = Scratch;
+		Status = StatusBuf;
+	}
+	Scratch = Core.SystemStateText();
+	If (Scratch <> SystemBuf) {
+		SystemBuf = Scratch;
+		System_State = SystemBuf;
+	}
+	Scratch = Core.CallStateText();
+	If (Scratch <> CallBuf) {
+		CallBuf = Scratch;
+		Call_State = CallBuf;
+	}
+	Scratch = Core.ResponsePart(1);
+	If (Scratch <> ResponseBuf1) {
+		ResponseBuf1 = Scratch;
+		Response_1 = ResponseBuf1;
+	}
+	Scratch = Core.ResponsePart(2);
+	If (Scratch <> ResponseBuf2) {
+		ResponseBuf2 = Scratch;
+		Response_2 = ResponseBuf2;
+	}
+	Scratch = Core.ResponsePart(3);
+	If (Scratch <> ResponseBuf3) {
+		ResponseBuf3 = Scratch;
+		Response_3 = ResponseBuf3;
+	}
+	Scratch = Core.ResponsePart(4);
+	If (Scratch <> ResponseBuf4) {
+		ResponseBuf4 = Scratch;
+		Response_4 = ResponseBuf4;
+	}
+	Scratch = Core.ResponsePart(5);
+	If (Scratch <> ResponseBuf5) {
+		ResponseBuf5 = Scratch;
+		Response_5 = ResponseBuf5;
+	}
+	Scratch = Core.ResponsePart(6);
+	If (Scratch <> ResponseBuf6) {
+		ResponseBuf6 = Scratch;
+		Response_6 = ResponseBuf6;
+	}
+	Scratch = Core.ResponsePart(7);
+	If (Scratch <> ResponseBuf7) {
+		ResponseBuf7 = Scratch;
+		Response_7 = ResponseBuf7;
+	}
+	Scratch = Core.ResponsePart(8);
+	If (Scratch <> ResponseBuf8) {
+		ResponseBuf8 = Scratch;
+		Response_8 = ResponseBuf8;
+	}
+}
+
+/* CALLBACKS */
+
+CALLBACK FUNCTION HandleState (Integer connected, Integer authenticated, Integer inMeeting, Integer muted, Integer busy, Integer fail, Integer responseReady, Integer volume, Integer httpCode) {
+	Level = (connected = 1);
+	If (Connected_FB <> Level)
+		Connected_FB = Level;
+	Level = (authenticated = 1);
+	If (Authenticated_FB <> Level)
+		Authenticated_FB = Level;
+	Level = (inMeeting = 1);
+	If (In_Meeting_FB <> Level)
+		In_Meeting_FB = Level;
+	Level = (muted = 1);
+	If (Muted_FB <> Level)
+		Muted_FB = Level;
+	Level = (busy = 1);
+	If (Busy_FB <> Level)
+		Busy_FB = Level;
+	Level = (fail = 1);
+	If (Fail_FB <> Level)
+		Fail_FB = Level;
+	If (Volume_FB <> volume)
+		Volume_FB = volume;
+	If (Response_Code <> httpCode)
+		Response_Code = httpCode;
+	CopyText();
+	If (responseReady = 1) {
+		Response_Ready = 1;
+		Delay(1);
+		Response_Ready = 0;
+	}
+}
+
+/* EVENT HANDLERS */
+
+CHANGE Connect {
+	PushSetup();
+	If (Connect = 1)
+		Core.Connect();
+	Else
+		Core.Disconnect();
+}
+
+PUSH Query {
+	PushSetup();
+	Core.Query();
+}
+
+PUSH Send {
+	PushSetup();
+	Core.Send();
+}
+
+CHANGE Allow_Insecure_Override {
+	InsecureHeld = 1;
+	PushSetup();
+}
+
+CHANGE Port_Override { PushSetup(); }
+CHANGE Poll_Interval_Override { PushSetup(); }
+CHANGE Ip_Override { PushSetup(); }
+CHANGE User_Override { PushSetup(); }
+CHANGE Password_Override { PushSetup(); }
+CHANGE Status_Path_Override { PushSetup(); }
+CHANGE Path_Override { PushSetup(); }
+CHANGE Method_Override { PushSetup(); }
+CHANGE Body { PushSetup(); }
+
+CHANGE Debug {
+	Core.SetDebug(Debug);
+}
+
+FUNCTION Main() {
+	RegisterDelegate(Core, OnState, HandleState);
+	WaitForInitializationComplete();
+	If (Allow_Insecure_Override = 1)
+		InsecureHeld = 1;
+	PushSetup();
+	Core.SetDebug(Debug);
+	Core.Publish();
+	If (Connect = 1)
+		Core.Connect();
+}

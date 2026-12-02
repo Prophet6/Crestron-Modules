@@ -56,6 +56,8 @@ SPlsWork/
 !udp-broadcast-receive/UdpCensus_v1.clz
 !teams-room-help/TeamsRoomHelp_v1.clz
 !iv-cam-ptz/IvCamPtz_v1.clz
+!websocket-token/Websocket Token Manager.clz
+!poly-rest-api/PolyRest_v1.clz
 
 devenv-build.log
 _clzpeek/

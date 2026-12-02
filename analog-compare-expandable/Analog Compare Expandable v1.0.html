@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analog Compare Expandable v1.0</title>
+<style>
+  :root {
+    --ink: #14202b;
+    --muted: #4d6170;
+    --line: #c9d7e2;
+    --paper: #e8f0f5;
+    --card: #f7fbfd;
+    --blue: #1a4f73;
+    --blue-soft: #d5e6f2;
+    --header: #10202c;
+    --ok: #14624c;
+    --warn: #8a4b12;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font: 17px/1.55 "Segoe UI", Calibri, sans-serif;
+  }
+  header.banner {
+    background:
+      radial-gradient(1200px 280px at 10% -40%, rgba(143, 196, 224, 0.35), transparent 60%),
+      var(--header);
+    color: #e7f2f8;
+    padding: 2.6rem 1.5rem 2.1rem;
+  }
+  header.banner .wrap, main, nav.toc, footer {
+    max-width: 54rem;
+    margin: 0 auto;
+  }
+  .kicker {
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    color: #8ec4e0;
+    margin: 0 0 0.6rem;
+  }
+  h1 {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-weight: normal;
+    font-size: 2.5rem;
+    line-height: 1.12;
+    margin: 0 0 0.7rem;
+  }
+  header.banner p { margin: 0; max-width: 44rem; color: #d5e4ee; }
+  .samples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.3rem;
+  }
+  .samples span {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(180, 214, 232, 0.35);
+    border-radius: 999px;
+    padding: 0.28rem 0.75rem;
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 0.95rem;
+    color: #f4fbff;
+  }
+  nav.toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    padding: 0.9rem 1.5rem;
+    background: #f7fbfd;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  nav.toc a {
+    color: var(--blue);
+    text-decoration: none;
+    font-size: 0.92rem;
+  }
+  nav.toc a:hover { text-decoration: underline; }
+  main { padding: 1.6rem 1.5rem 3rem; }
+  h2 {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-weight: normal;
+    font-size: 1.7rem;
+    margin: 2.3rem 0 0.6rem;
+    padding-top: 0.2rem;
+  }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.4rem; }
+  p { margin: 0.55rem 0; }
+  a { color: var(--blue); }
+  .lead { font-size: 1.08rem; }
+  .card, .note, .warn {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    margin: 1rem 0;
+  }
+  .note { border-left: 4px solid var(--blue); }
+  .warn { border-left: 4px solid var(--warn); background: #fff8f1; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    margin: 0.8rem 0 1.2rem;
+    font-size: 0.95rem;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    background: var(--blue-soft);
+    font-weight: 600;
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  code, .sig {
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 0.9em;
+  }
+  .sig { color: var(--ink); font-weight: 600; }
+  ul { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
+  li { margin: 0.28rem 0; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.8rem;
+    margin: 1rem 0;
+  }
+  .grid article {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+  }
+  .grid h3 { margin-top: 0; }
+  .grid p { margin: 0.35rem 0 0; color: var(--muted); }
+  .high { color: var(--ok); font-weight: 600; }
+  .low { color: var(--muted); }
+  footer {
+    padding: 0 1.5rem 2.6rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+<header class="banner">
+  <div class="wrap">
+    <p class="kicker">Crestron SIMPL+ · 3-Series and 4-Series</p>
+    <h1>Analog Compare Expandable v1.0</h1>
+    <p>One reference, up to 64 values, and feedback about the group. There is no per-channel light.</p>
+    <div class="samples">
+      <span>All on the target</span>
+      <span>Anyone off the target</span>
+      <span>The channels agree</span>
+      <span>The channels disagree</span>
+    </div>
+  </div>
+</header>
+<nav class="toc">
+  <a href="#signals">Signals</a>
+  <a href="#questions">Two questions</a>
+  <a href="#bands">Three bands</a>
+  <a href="#pick">Which output</a>
+  <a href="#symbol">Symbol</a>
+  <a href="#rows">Rows that count</a>
+  <a href="#examples">Worked numbers</a>
+  <a href="#cases">Use cases</a>
+  <a href="#scale">Analog scale</a>
+  <a href="#limits">Limits</a>
+</nav>
+<main>
+  <p class="lead">Each <span class="sig">Value</span> is compared with <span class="sig">Reference</span>. <span class="sig">Tolerance</span> is how far a value may sit from that reference and still count as a match. A second test ignores the reference and asks whether the values agree with each other.</p>
+
+  <h2 id="signals">Signals</h2>
+  <p>These are the signals on the symbol. Blank rows are spacers between groups. The module has no digital inputs and no serial signals. Every output updates together. A burst of changes on <span class="sig">Reference</span> or <span class="sig">Value</span> produces one update, after those changes have settled. The lights do not flicker while the inputs are still moving.</p>
+  <p>With no tied <span class="sig">Value</span>, <span class="sig">Channel_Count</span> is <span class="sig">0d</span>. Every digital output is low. <span class="sig">Match_Count</span>, <span class="sig">Above_Count</span>, and <span class="sig">Below_Count</span> are <span class="sig">0d</span>. <span class="sig">Min_Value</span>, <span class="sig">Max_Value</span>, and <span class="sig">Spread</span> read <span class="sig">0d</span>, and that <span class="sig">0d</span> is not a measured value.</p>
+
+  <h3>Inputs</h3>
+  <table>
+    <thead>
+      <tr><th>Signal</th><th>Type</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Reference</span></td>
+        <td>Analog input</td>
+        <td>The target level, on the full scale <span class="sig">0d</span>–<span class="sig">65535d</span>. Every tied <span class="sig">Value</span> is compared with this level. It shares its row with <span class="sig">Tolerance</span> and <span class="sig">All_Match_FB</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Value[1]</span> … <span class="sig">Value[64]</span></td>
+        <td>Analog input, expands</td>
+        <td>The group being tested, on the same <span class="sig">0d</span>–<span class="sig">65535d</span> scale. The symbol opens with <span class="sig">Value[1]</span>, beside <span class="sig">Any_Match_FB</span>. Expand with the arrows, or Alt+Plus and Alt+Minus, up to 64. A row is in the group only when a signal is tied to it. A tied signal at <span class="sig">0d</span> is a real reading and is included. The signal name <span class="sig">//</span> is tied, so that row reads <span class="sig">0d</span> and is included. An expanded row with nothing tied to it is left out. A row collapsed off the symbol is left out. There is no per-channel output for a single <span class="sig">Value</span>.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Parameters</h3>
+  <table>
+    <thead>
+      <tr><th>Signal</th><th>Type</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Reference Name</span></td>
+        <td>String parameter</td>
+        <td>The instance name SIMPL Windows puts on the first row of every module. The compare logic does not read it.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Tolerance</span></td>
+        <td>Decimal parameter</td>
+        <td>Match window, <span class="sig">0d</span>–<span class="sig">65535d</span>, default <span class="sig">0d</span>. It sits on the <span class="sig">Reference</span> row. <span class="sig">0d</span> means a value must equal <span class="sig">Reference</span>. A value is below when <span class="sig">Value + Tolerance</span> is less than <span class="sig">Reference</span>. A value is above when <span class="sig">Value</span> is greater than <span class="sig">Reference + Tolerance</span>. Every remaining value matches, including both edges. The same number is the agreement window: <span class="sig">All_Same_FB</span> is high when <span class="sig">Spread</span> is less than or equal to <span class="sig">Tolerance</span>. This is a fixed parameter. Change it in the symbol detail and recompile the program.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Digital outputs</h3>
+  <p>These are held levels. Each one stays high while its rule is true. With at least one tied <span class="sig">Value</span>, exactly one of <span class="sig">All_Match_FB</span>, <span class="sig">Mixed_FB</span>, and <span class="sig">None_Match_FB</span> is high.</p>
+  <table>
+    <thead>
+      <tr><th>Signal</th><th>High while</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">All_Match_FB</span></td>
+        <td>Every tied <span class="sig">Value</span> is inside <span class="sig">Tolerance</span> of <span class="sig">Reference</span>, edges included. <span class="sig">Match_Count</span> equals <span class="sig">Channel_Count</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Any_Match_FB</span></td>
+        <td>At least one tied <span class="sig">Value</span> is inside the window. This includes the case where every value matches, so it is high together with <span class="sig">All_Match_FB</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">None_Match_FB</span></td>
+        <td>The group has at least one tied <span class="sig">Value</span>, and none of them are inside the window. <span class="sig">Match_Count</span> is <span class="sig">0d</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Mixed_FB</span></td>
+        <td>At least one tied <span class="sig">Value</span> is inside the window, and at least one is outside it. The ones outside may be above, below, or both. A single tied value cannot make this high.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">All_Above_FB</span></td>
+        <td>Every tied <span class="sig">Value</span> is more than <span class="sig">Tolerance</span> over <span class="sig">Reference</span>. <span class="sig">Above_Count</span> equals <span class="sig">Channel_Count</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Any_Above_FB</span></td>
+        <td>At least one tied <span class="sig">Value</span> is more than <span class="sig">Tolerance</span> over <span class="sig">Reference</span>. This includes the case where every value is above.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">None_Above_FB</span></td>
+        <td>The group has at least one tied <span class="sig">Value</span>, and none of them are above the window. Those values may match, or they may be below.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">All_Below_FB</span></td>
+        <td>Every tied <span class="sig">Value</span> is more than <span class="sig">Tolerance</span> under <span class="sig">Reference</span>. <span class="sig">Below_Count</span> equals <span class="sig">Channel_Count</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Any_Below_FB</span></td>
+        <td>At least one tied <span class="sig">Value</span> is more than <span class="sig">Tolerance</span> under <span class="sig">Reference</span>. This includes the case where every value is below.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">None_Below_FB</span></td>
+        <td>The group has at least one tied <span class="sig">Value</span>, and none of them are below the window. Those values may match, or they may be above.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">All_Same_FB</span></td>
+        <td><span class="sig">Spread</span> is less than or equal to <span class="sig">Tolerance</span>. <span class="sig">Reference</span> is not used. One tied value makes this high, because the highest and lowest value are the same value. With a non-empty group this is high exactly when <span class="sig">Values_Differ_FB</span> is low. Both lights use the same <span class="sig">Spread</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Values_Differ_FB</span></td>
+        <td><span class="sig">Spread</span> is greater than <span class="sig">Tolerance</span>. <span class="sig">Reference</span> is not used. When every tied value is the same count, <span class="sig">Spread</span> is <span class="sig">0d</span> and this output is low. A group can differ from itself while none of the values match <span class="sig">Reference</span>. Then this output is high and <span class="sig">Mixed_FB</span> is low.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Analog outputs</h3>
+  <p><span class="sig">Match_Count</span>, <span class="sig">Above_Count</span>, and <span class="sig">Below_Count</span> are plain counts from <span class="sig">0d</span> to <span class="sig">64d</span>. They add up to <span class="sig">Channel_Count</span>. <span class="sig">Min_Value</span>, <span class="sig">Max_Value</span>, and <span class="sig">Spread</span> use the full analog scale.</p>
+  <table>
+    <thead>
+      <tr><th>Signal</th><th>Type</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Match_Count</span></td>
+        <td>Analog output</td>
+        <td>How many tied values are inside <span class="sig">Tolerance</span> of <span class="sig">Reference</span>, edges included.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Above_Count</span></td>
+        <td>Analog output</td>
+        <td>How many tied values are more than <span class="sig">Tolerance</span> over <span class="sig">Reference</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Below_Count</span></td>
+        <td>Analog output</td>
+        <td>How many tied values are more than <span class="sig">Tolerance</span> under <span class="sig">Reference</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Channel_Count</span></td>
+        <td>Analog output</td>
+        <td>How many <span class="sig">Value</span> rows have a signal tied. The visible row count does not matter until each row is tied. <span class="sig">0d</span> means the group is empty.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Min_Value</span></td>
+        <td>Analog output</td>
+        <td>The lowest tied <span class="sig">Value</span>, on the <span class="sig">0d</span>–<span class="sig">65535d</span> scale. It does not say which row produced it.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Max_Value</span></td>
+        <td>Analog output</td>
+        <td>The highest tied <span class="sig">Value</span>, on the <span class="sig">0d</span>–<span class="sig">65535d</span> scale. It does not say which row produced it.</td>
+      </tr>
+      <tr>
+        <td><span class="sig">Spread</span></td>
+        <td>Analog output</td>
+        <td><span class="sig">Max_Value</span> minus <span class="sig">Min_Value</span>. <span class="sig">0d</span> when every tied value is equal. <span class="sig">All_Same_FB</span> and <span class="sig">Values_Differ_FB</span> compare this number with <span class="sig">Tolerance</span>.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="questions">Two questions</h2>
+  <div class="grid">
+    <article>
+      <h3>Do they match the reference?</h3>
+      <p><span class="sig">All_Match_FB</span>, <span class="sig">Any_Match_FB</span>, <span class="sig">None_Match_FB</span>, and <span class="sig">Mixed_FB</span> answer this. So do the Above and Below outputs, and <span class="sig">Match_Count</span>.</p>
+    </article>
+    <article>
+      <h3>Do they match each other?</h3>
+      <p><span class="sig">All_Same_FB</span> and <span class="sig">Values_Differ_FB</span> answer this. <span class="sig">Spread</span>, <span class="sig">Min_Value</span>, and <span class="sig">Max_Value</span> describe the same group. <span class="sig">Reference</span> is not used.</p>
+    </article>
+  </div>
+  <p><span class="sig">All_Match_FB</span> can be high while <span class="sig">All_Same_FB</span> is low. Two values can both sit inside a wide tolerance of the reference and still be far from each other. The worked example <a href="#wide">“Inside the window, not the same”</a> is that case.</p>
+  <p><span class="sig">Mixed_FB</span> is a split against the reference: at least one value matches, and at least one does not. <span class="sig">Values_Differ_FB</span> is only about the distance from the lowest value to the highest. A group can disagree with itself while none of the values match the reference. Then <span class="sig">Values_Differ_FB</span> is high and <span class="sig">Mixed_FB</span> is low.</p>
+
+  <h2 id="bands">Three bands</h2>
+  <p><span class="sig">Tolerance</span> is a decimal parameter, <span class="sig">0d</span> to <span class="sig">65535d</span>. The default is <span class="sig">0d</span>, an exact match. Every defined value lands in one band:</p>
+  <table>
+    <thead>
+      <tr><th>Band</th><th>Rule</th><th>Example, reference 50, tolerance 10</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Below</td>
+        <td>The value is more than <span class="sig">Tolerance</span> under <span class="sig">Reference</span>.</td>
+        <td>39 and anything lower. 40 is not below.</td>
+      </tr>
+      <tr>
+        <td>Match</td>
+        <td>The value is inside the window, including the two edges.</td>
+        <td>40 through 60.</td>
+      </tr>
+      <tr>
+        <td>Above</td>
+        <td>The value is more than <span class="sig">Tolerance</span> over <span class="sig">Reference</span>.</td>
+        <td>61 and anything higher. 60 is not above.</td>
+      </tr>
+    </tbody>
+  </table>
+  <p><span class="sig">Match_Count</span>, <span class="sig">Above_Count</span>, and <span class="sig">Below_Count</span> add up to <span class="sig">Channel_Count</span>.</p>
+  <p>For the “same” test, the window is used a different way. <span class="sig">All_Same_FB</span> is high when <span class="sig">Max_Value</span> minus <span class="sig">Min_Value</span> is less than or equal to <span class="sig">Tolerance</span>. <span class="sig">Spread</span> is that difference. <span class="sig">Values_Differ_FB</span> is high when <span class="sig">Spread</span> is greater than <span class="sig">Tolerance</span>.</p>
+
+  <h2 id="pick">Which output</h2>
+  <table>
+    <thead>
+      <tr><th>You want to know</th><th>Use</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Every value is on the reference</td><td><span class="sig">All_Match_FB</span></td></tr>
+      <tr><td>At least one value is on the reference</td><td><span class="sig">Any_Match_FB</span></td></tr>
+      <tr><td>No value is on the reference</td><td><span class="sig">None_Match_FB</span></td></tr>
+      <tr><td>Some values are on the reference and some are not</td><td><span class="sig">Mixed_FB</span></td></tr>
+      <tr><td>Every value is above the window</td><td><span class="sig">All_Above_FB</span></td></tr>
+      <tr><td>At least one value is above the window</td><td><span class="sig">Any_Above_FB</span></td></tr>
+      <tr><td>No value is above the window</td><td><span class="sig">None_Above_FB</span></td></tr>
+      <tr><td>Every value is below the window</td><td><span class="sig">All_Below_FB</span></td></tr>
+      <tr><td>At least one value is below the window</td><td><span class="sig">Any_Below_FB</span></td></tr>
+      <tr><td>No value is below the window</td><td><span class="sig">None_Below_FB</span></td></tr>
+      <tr><td>The values agree with each other</td><td><span class="sig">All_Same_FB</span></td></tr>
+      <tr><td>The values are farther apart than the tolerance</td><td><span class="sig">Values_Differ_FB</span></td></tr>
+      <tr><td>How many landed in each band</td><td><span class="sig">Match_Count</span>, <span class="sig">Above_Count</span>, <span class="sig">Below_Count</span>, <span class="sig">Channel_Count</span></td></tr>
+      <tr><td>The low end, the high end, and the gap</td><td><span class="sig">Min_Value</span>, <span class="sig">Max_Value</span>, <span class="sig">Spread</span></td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <p><span class="sig">None_Above_FB</span> means nobody is above the window. Those values may still match, or they may be below. It is the whole group sitting at or under the top edge of the window. <span class="sig">None_Below_FB</span> is the mirror: nobody is below the window.</p>
+  </div>
+
+  <h2 id="symbol">Symbol</h2>
+  <p>The symbol starts with one <span class="sig">Value</span>. Expand it with the arrows, or with Alt+Plus and Alt+Minus, up to 64. The outputs do not grow. There is still no light for value 7 by itself.</p>
+  <p>The input column, from the top:</p>
+  <ol>
+    <li>Blank</li>
+    <li><span class="sig">Reference</span></li>
+    <li><span class="sig">Value[1]</span>, then <span class="sig">Value[2]</span>, and so on as you expand</li>
+  </ol>
+  <p><span class="sig">Tolerance</span> is the parameter on the <span class="sig">Reference</span> row. On a fresh symbol that row also holds <span class="sig">All_Match_FB</span>. <span class="sig">Value[1]</span> starts beside <span class="sig">Any_Match_FB</span>.</p>
+  <p>The output column, from the top:</p>
+  <ol>
+    <li>Blank</li>
+    <li><span class="sig">All_Match_FB</span>, <span class="sig">Any_Match_FB</span>, <span class="sig">None_Match_FB</span>, <span class="sig">Mixed_FB</span></li>
+    <li>Blank, then <span class="sig">All_Above_FB</span>, <span class="sig">Any_Above_FB</span>, <span class="sig">None_Above_FB</span></li>
+    <li>Blank, then <span class="sig">All_Below_FB</span>, <span class="sig">Any_Below_FB</span>, <span class="sig">None_Below_FB</span></li>
+    <li>Blank, then <span class="sig">All_Same_FB</span>, <span class="sig">Values_Differ_FB</span></li>
+    <li>A blank analog, then <span class="sig">Match_Count</span>, <span class="sig">Above_Count</span>, <span class="sig">Below_Count</span>, <span class="sig">Channel_Count</span>, <span class="sig">Min_Value</span>, <span class="sig">Max_Value</span>, <span class="sig">Spread</span></li>
+  </ol>
+  <p>Adding a value inserts an input under the values already there. Tie the new row. The output list stays in the order above.</p>
+
+  <h2 id="rows">Rows that count</h2>
+  <p>A <span class="sig">Value</span> row counts only when a signal is tied to it. Collapse a row to take it out of the group. A tied signal sitting at <span class="sig">0d</span> is a real reading and is included.</p>
+  <p>A row you expanded and then left empty is left out. It does not count as <span class="sig">0d</span>. The name <span class="sig">//</span> is a tied signal, so that row counts as <span class="sig">0d</span>. Collapse the row instead, or type nothing on it.</p>
+  <p>If no <span class="sig">Value</span> signal is tied, <span class="sig">Channel_Count</span> is <span class="sig">0d</span>, every digital feedback is low, and <span class="sig">Min_Value</span>, <span class="sig">Max_Value</span>, and <span class="sig">Spread</span> read <span class="sig">0d</span>. That <span class="sig">0d</span> is not a measured value. <span class="sig">Channel_Count</span> tells you so.</p>
+  <p>One defined value is a group of one. It matches or it does not. <span class="sig">All_Same_FB</span> is high, because the highest and lowest value are the same value. <span class="sig">Mixed_FB</span> stays low, because a single value cannot be both on the reference and off it.</p>
+
+  <h2 id="examples">Worked numbers</h2>
+  <p>These examples use the analog numbers themselves. If the signal is a percent ramp, <span class="sig">50%</span> is <span class="sig">32768d</span>, not <span class="sig">50d</span>. See <a href="#scale">Analog scale</a>.</p>
+
+  <h3>All on the reference</h3>
+  <p>Reference <span class="sig">50</span>, tolerance <span class="sig">0</span>, values <span class="sig">50, 50, 50</span>.</p>
+  <table>
+    <thead><tr><th>High</th><th>Low</th><th>Analogs</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">All_Match_FB</span>, <span class="sig">Any_Match_FB</span>, <span class="sig">None_Above_FB</span>, <span class="sig">None_Below_FB</span>, <span class="sig">All_Same_FB</span></td>
+        <td><span class="sig">None_Match_FB</span>, <span class="sig">Mixed_FB</span>, <span class="sig">Values_Differ_FB</span>, every Above and Below “all” and “any”</td>
+        <td>Match 3, Above 0, Below 0, Channels 3, Min 50, Max 50, Spread 0</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>All equal, none on the reference</h3>
+  <p>Reference <span class="sig">50</span>, tolerance <span class="sig">0</span>, values <span class="sig">40, 40, 40</span>.</p>
+  <table>
+    <thead><tr><th>High</th><th>Low</th><th>Analogs</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">None_Match_FB</span>, <span class="sig">All_Below_FB</span>, <span class="sig">Any_Below_FB</span>, <span class="sig">None_Above_FB</span>, <span class="sig">All_Same_FB</span></td>
+        <td><span class="sig">All_Match_FB</span>, <span class="sig">Any_Match_FB</span>, <span class="sig">Mixed_FB</span>, <span class="sig">Values_Differ_FB</span></td>
+        <td>Match 0, Above 0, Below 3, Channels 3, Min 40, Max 40, Spread 0</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>This is the usual place the two “all” lights get confused. The channels agree with each other. They do not agree with the reference.</p>
+
+  <h3>Split against the reference</h3>
+  <p>Reference <span class="sig">50</span>, tolerance <span class="sig">0</span>, values <span class="sig">50, 40</span>.</p>
+  <table>
+    <thead><tr><th>High</th><th>Low</th><th>Analogs</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="sig">Any_Match_FB</span>, <span class="sig">Mixed_FB</span>, <span class="sig">Any_Below_FB</span>, <span class="sig">None_Above_FB</span>, <span class="sig">Values_Differ_FB</span></td>
+        <td><span class="sig">All_Match_FB</span>, <span class="sig">None_Match_FB</span>, <span class="sig">All_Same_FB</span></td>
+        <td>Match 1, Above 0, Below 1, Channels 2, Min 40, Max 50, Spread 10</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>Here <span class="sig">Mixed_FB</span> and <span class="sig">Values_Differ_FB</span> are both high, for different reasons. One value is on the reference and one is not. The two values are also 10 apart, and the tolerance is 0.</p>
+
+  <h3>Everyone off, and not the same</h3>
+  <p>Reference <span class="sig">100</span>, tolerance <span class="sig">0</span>, values <span class="sig">10, 20, 30</span>.</p>
+  <p><span class="sig">None_Match_FB</span> is high. <span class="sig">Mixed_FB</span> is low, because nobody matched. <span class="sig">Values_Differ_FB</span> is high, because the spread is 20. <span class="sig">All_Below_FB</span> is high.</p>
+
+  <h3 id="wide">Inside the window, not the same</h3>
+  <p>Reference <span class="sig">50</span>, tolerance <span class="sig">10</span>, values <span class="sig">40, 60</span>.</p>
+  <p>Both edges count as a match. 40 is exactly 10 under the reference. 60 is exactly 10 over it. <span class="sig">All_Match_FB</span> is high and <span class="sig">Mixed_FB</span> is low. The spread is 20, which is wider than 10, so <span class="sig">All_Same_FB</span> is low and <span class="sig">Values_Differ_FB</span> is high.</p>
+
+  <h3>One step outside the window</h3>
+  <p>Reference <span class="sig">50</span>, tolerance <span class="sig">10</span>, values <span class="sig">39, 61</span>.</p>
+  <p>39 is below. 61 is above. <span class="sig">None_Match_FB</span>, <span class="sig">Any_Below_FB</span>, <span class="sig">Any_Above_FB</span>, and <span class="sig">Values_Differ_FB</span> are high. <span class="sig">Mixed_FB</span> is low.</p>
+
+  <h2 id="cases">Use cases</h2>
+
+  <h3>Zone volumes against a master</h3>
+  <p>Tie the master level to <span class="sig">Reference</span>. Tie each zone’s level feedback to a <span class="sig">Value</span>. Set <span class="sig">Tolerance</span> to how far off a zone may be and still count as caught up. For a percent signal, 1% is <span class="sig">655d</span>.</p>
+  <ul>
+    <li><span class="sig">All_Match_FB</span> lights the “all zones at level” join.</li>
+    <li><span class="sig">Any_Above_FB</span> or <span class="sig">Any_Below_FB</span> shows that at least one zone has not arrived.</li>
+    <li><span class="sig">Match_Count</span> and <span class="sig">Channel_Count</span> can drive “4 of 8 at level” with an Analog-to-Serial or a Sum.</li>
+  </ul>
+  <p>Use <span class="sig">All_Same_FB</span> when the question is “are the zones even with each other?” after someone adjusted a single zone. That light does not care where the master sits.</p>
+
+  <h3>Displays on the same source</h3>
+  <p>Some panels report the current input as an analog code. Tie each panel’s source feedback to a <span class="sig">Value</span>. Tie the requested source code to <span class="sig">Reference</span>. Leave <span class="sig">Tolerance</span> at <span class="sig">0d</span>, because source codes are exact.</p>
+  <ul>
+    <li><span class="sig">All_Match_FB</span> means every panel is on the requested source.</li>
+    <li><span class="sig">None_Match_FB</span> means none of them are.</li>
+    <li><span class="sig">Mixed_FB</span> means the wall is split: some panels made it, some did not.</li>
+    <li><span class="sig">All_Same_FB</span> means the panels agree with each other, even when they all landed on the wrong source. Pair it with <span class="sig">None_Match_FB</span> if that case matters.</li>
+  </ul>
+
+  <h3>Shades at a recalled position</h3>
+  <p>Tie the preset position to <span class="sig">Reference</span> and each shade position to a <span class="sig">Value</span>. A tolerance of a few percent keeps a shade that stopped one count early from holding the “open” light off.</p>
+  <p><span class="sig">All_Match_FB</span> is the preset-complete light. <span class="sig">All_Same_FB</span> is “the shades are together,” which stays true when they are all fully closed and the reference is some other preset. Use the match light for the preset. Use the same light for alignment.</p>
+
+  <h3>A high or low alarm</h3>
+  <p>Tie the alarm threshold to <span class="sig">Reference</span>. Tie each sensor to a <span class="sig">Value</span>.</p>
+  <ul>
+    <li><span class="sig">Any_Above_FB</span> is “at least one sensor is over the threshold,” past the tolerance.</li>
+    <li><span class="sig">All_Above_FB</span> is “every sensor is over it.”</li>
+    <li><span class="sig">None_Above_FB</span> is “the high alarm is clear.” Values may still be inside the window or below it.</li>
+    <li><span class="sig">Max_Value</span> is the hottest or highest sensor. <span class="sig">Min_Value</span> is the lowest. <span class="sig">Spread</span> is how far apart they are, which is useful when the threshold itself is not the question.</li>
+  </ul>
+
+  <h3>How many made it</h3>
+  <p>The digital lights are enough for enable and interlock logic. The counts are for a subpage or a readout. <span class="sig">Match_Count</span> divided by <span class="sig">Channel_Count</span> is the share of the group on target. Do that with an Analog DivMod or a small SIMPL equate, outside this symbol. This symbol does not output a percent of its own.</p>
+
+  <h2 id="scale">Analog scale</h2>
+  <p>Comparisons use the full analog range, <span class="sig">0d</span> through <span class="sig">65535d</span>. <span class="sig">65535d</span> is greater than <span class="sig">32768d</span>. A value of <span class="sig">0d</span> is less than both.</p>
+  <div class="warn">
+    <p>A Crestron percent signal uses the whole range. <span class="sig">0%</span> is <span class="sig">0d</span>. <span class="sig">100%</span> is <span class="sig">65535d</span>. <span class="sig">50%</span> is <span class="sig">32768d</span>, not <span class="sig">50d</span>. A tolerance of 1% is <span class="sig">655d</span>. A tolerance of <span class="sig">50d</span> on a percent signal is a tiny slice of a percent, not fifty percent. <span class="sig">32767d</span> and <span class="sig">32768d</span> are not the same count. With <span class="sig">Tolerance</span> at <span class="sig">0d</span>, that pair makes <span class="sig">Values_Differ_FB</span> high. Several signals that each read the same count make it low.</p>
+  </div>
+  <p>An Analog Initialize of <span class="sig">50d</span> really is the number 50. That is the right source for the small numbers in the worked examples, and for source codes, preset indexes, and other counts that are not percents.</p>
+
+  <h2 id="limits">Limits</h2>
+  <ul>
+    <li>One reference for the whole symbol. A second target needs a second symbol.</li>
+    <li>No per-channel match, above, or below output. <span class="sig">Min_Value</span> and <span class="sig">Max_Value</span> tell you the ends of the group. They do not tell you which row produced them.</li>
+    <li>Maximum 64 values. Minimum one value row on the symbol. An empty row is ignored until a signal is tied to it.</li>
+    <li><span class="sig">Tolerance</span> is a fixed parameter. It is not an analog input. Change it in the symbol detail and recompile the program.</li>
+    <li>The symbol updates when <span class="sig">Reference</span> or any tied <span class="sig">Value</span> changes, and once at startup after the program is ready.</li>
+  </ul>
+</main>
+<footer>
+  <p>Analog Compare Expandable v1.0. Press F1 on the symbol in SIMPL Windows. Leave this file next to the module. This project is not affiliated with Crestron Electronics.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,279 @@
+#HELP_BEGIN
+Analog Compare Expandable v1.0
+
+Compares every expanded Value to one Reference. The outputs describe the
+whole group. There is no per-channel feedback.
+
+Value[1] to Value[64] expand. A row that is collapsed off the symbol is
+not part of the group. A tied signal is part of the group, even at 0d.
+A row with nothing tied to it is left out. The comment signal, two
+slashes, is tied. That row reads 0d and is part of the group.
+
+Press F1 for Analog Compare Expandable v1.0.html. Leave that file next
+to this module.
+
+Tolerance is how far a value may sit from Reference and still count as a
+match. 0d is an exact match. The full analog scale is used, so 65535d is
+greater than 32768d.
+
+A value falls in one band:
+  below    value is more than Tolerance under Reference
+  match    value is inside Tolerance of Reference, including exact
+  above    value is more than Tolerance over Reference
+
+With at least one Value in the group:
+  All_Match_FB       every value matches
+  Any_Match_FB       at least one value matches
+  None_Match_FB      no value matches
+  Mixed_FB           some match and some do not
+
+  All_Above_FB       every value is above
+  Any_Above_FB       at least one value is above
+  None_Above_FB      no value is above
+
+  All_Below_FB       every value is below
+  Any_Below_FB       at least one value is below
+  None_Below_FB      no value is below
+
+  All_Same_FB        the highest and lowest values are within Tolerance
+                     of each other. Reference is not involved.
+  Values_Differ_FB   the spread is wider than Tolerance
+
+Match_Count, Above_Count, and Below_Count are how many values landed in
+each band. They add up to Channel_Count. Min_Value and Max_Value are the
+lowest and highest values in the group. Spread is Max_Value minus
+Min_Value.
+
+With no Value row on the symbol, every feedback is low and every count
+is 0. Min_Value and Max_Value read 0d in that case. Channel_Count is 0,
+so that 0d is not a measured value.
+
+Reference is the second analog input. Value[1] follows it and is the
+input that expands, up to Value[64].
+
+The outputs, from the top, are a blank, then:
+  All_Match_FB, Any_Match_FB, None_Match_FB, Mixed_FB,
+  All_Above_FB, Any_Above_FB, None_Above_FB,
+  All_Below_FB, Any_Below_FB, None_Below_FB,
+  All_Same_FB, Values_Differ_FB,
+  Match_Count, Above_Count, Below_Count, Channel_Count,
+  Min_Value, Max_Value, Spread.
+
+Tolerance is on the same row as Reference and All_Match_FB.
+
+Expand Value with the arrows, or Alt+Plus and Alt+Minus. The minimum
+is one Value. The maximum is 64.
+
+v1.0  2026-11-20
+- Group compare of up to 64 analogs against one reference
+- 2026-11-23: equal Value readings cannot leave Values_Differ_FB high
+- 2026-11-23: a burst of changes publishes one settled result
+#HELP_END
+
+#HINT "Group match, above, and below for up to 64 analogs"
+#HELP_PDF_FILE "Analog Compare Expandable v1.0.html"
+#CATEGORY "2" // Analog Operations
+#DEFAULT_VOLATILE
+#ENABLE_DYNAMIC
+#ENABLE_STACK_CHECKING
+//#ANALOG_SERIAL_EXPAND AllWithAny
+
+#DEFINE_CONSTANT MaxValues 64
+#DEFINE_CONSTANT SettleMs 10
+#DEFINE_CONSTANT SettleTries 3
+
+/*
+	Symbol grid. Do not restack.
+	The order below is the one placed on the symbol in SIMPL Windows.
+*/
+
+/* INPUTS AND OUTPUTS */
+
+ANALOG_INPUT	_SKIP_,
+				Reference, Value[MaxValues,1];
+DIGITAL_OUTPUT	_SKIP_,
+				All_Match_FB, Any_Match_FB, None_Match_FB, Mixed_FB,
+				_SKIP_,
+				All_Above_FB, Any_Above_FB, None_Above_FB,
+				_SKIP_,
+				All_Below_FB, Any_Below_FB, None_Below_FB,
+				_SKIP_,
+				All_Same_FB, Values_Differ_FB;
+
+ANALOG_OUTPUT	_SKIP_,
+				Match_Count, Above_Count, Below_Count, Channel_Count,
+				Min_Value, Max_Value, Spread;
+
+/* PARAMETERS */
+
+INTEGER_PARAMETER	Tolerance;
+
+#BEGIN_PARAMETER_PROPERTIES Tolerance
+	propValidUnits = unitDecimal;
+	propDefaultUnit = unitDecimal;
+	propBounds = 0d, 65535d;
+	propDefaultValue = 0d;
+	propShortDescription = "Match window around Reference. 0d is exact.";
+#END_PARAMETER_PROPERTIES
+
+/* GLOBALS */
+
+INTEGER Ready, Pending, Wave, InGroup[MaxValues];
+CMutex ScanLock;
+CEvent SettleGap;
+
+/* FUNCTIONS */
+
+/*
+	Each Value change runs on its own thread. Pending counts threads
+	still in flight. The outputs are written when that count falls to
+	zero, or when the newest thread has seen the burst sit still.
+	InGroup is filled once, after initialization.
+*/
+
+FUNCTION CacheGroup () {
+	INTEGER i;
+	FOR (i = 1 TO MaxValues) {
+		IF (IsSignalDefined(Value[i])) InGroup[i] = 1;
+		ELSE InGroup[i] = 0;
+	}
+}
+
+FUNCTION Publish () {
+	INTEGER i, channels, matches, aboves, belows, saw, mismatched,
+			reading, anchor, sampleLo, sampleHi, span,
+			refReading, tolReading, aboveOpen, limit;
+	refReading = Reference;
+	tolReading = Tolerance;
+	aboveOpen = 1;
+	limit = refReading + tolReading;
+	IF ((tolReading <> 0) && (limit < refReading)) aboveOpen = 0;
+	channels = 0;
+	matches = 0;
+	aboves = 0;
+	belows = 0;
+	saw = 0;
+	mismatched = 0;
+	anchor = 0;
+	sampleLo = 0;
+	sampleHi = 0;
+	span = 0;
+	FOR (i = 1 TO MaxValues) {
+		IF (InGroup[i] = 1) {
+			reading = Value[i];
+			channels = channels + 1;
+			IF (saw = 0) {
+				anchor = reading;
+				sampleLo = reading;
+				sampleHi = reading;
+				saw = 1;
+			}
+			ELSE {
+				IF (reading <> anchor) mismatched = 1;
+				IF (reading < sampleLo) sampleLo = reading;
+				IF (reading > sampleHi) sampleHi = reading;
+			}
+			IF ((tolReading < refReading) && (reading < (refReading - tolReading)))
+				belows = belows + 1;
+			ELSE IF ((aboveOpen = 1) && (reading > limit))
+				aboves = aboves + 1;
+			ELSE
+				matches = matches + 1;
+		}
+	}
+	IF (mismatched = 0) span = 0;
+	ELSE IF (sampleHi > sampleLo) span = sampleHi - sampleLo;
+	ELSE span = 1;
+	Match_Count = matches;
+	Above_Count = aboves;
+	Below_Count = belows;
+	Channel_Count = channels;
+	Min_Value = sampleLo;
+	Max_Value = sampleHi;
+	Spread = span;
+	IF (channels = 0) {
+		All_Match_FB = 0;
+		Any_Match_FB = 0;
+		None_Match_FB = 0;
+		Mixed_FB = 0;
+		All_Above_FB = 0;
+		Any_Above_FB = 0;
+		None_Above_FB = 0;
+		All_Below_FB = 0;
+		Any_Below_FB = 0;
+		None_Below_FB = 0;
+		All_Same_FB = 0;
+		Values_Differ_FB = 0;
+		RETURN;
+	}
+	All_Match_FB = (matches = channels);
+	Any_Match_FB = (matches > 0);
+	None_Match_FB = (matches = 0);
+	Mixed_FB = ((matches > 0) && (matches < channels));
+	All_Above_FB = (aboves = channels);
+	Any_Above_FB = (aboves > 0);
+	None_Above_FB = (aboves = 0);
+	All_Below_FB = (belows = channels);
+	Any_Below_FB = (belows > 0);
+	None_Below_FB = (belows = 0);
+	All_Same_FB = (span <= tolReading);
+	Values_Differ_FB = (span > tolReading);
+}
+
+FUNCTION Evaluate () {
+	INTEGER mine, tries, leave;
+	IF (ScanLock.WaitForMutex() = 0) RETURN;
+	Pending = Pending + 1;
+	Wave = Wave + 1;
+	mine = Wave;
+	ScanLock.ReleaseMutex();
+	tries = 0;
+	leave = 0;
+	WHILE (tries < SettleTries) {
+		IF (leave = 1) tries = SettleTries;
+		ELSE {
+			SettleGap.Wait(SettleMs);
+			IF (ScanLock.WaitForMutex()) {
+				IF (mine <> Wave) {
+					Pending = Pending - 1;
+					IF (Pending = 0) Publish();
+					leave = 1;
+				}
+				ELSE IF (Pending = 1) {
+					Publish();
+					Pending = 0;
+					leave = 1;
+				}
+				ScanLock.ReleaseMutex();
+			}
+			tries = tries + 1;
+		}
+	}
+	IF (leave = 0) {
+		IF (ScanLock.WaitForMutex()) {
+			Publish();
+			Pending = Pending - 1;
+			IF (Pending < 0) Pending = 0;
+			ScanLock.ReleaseMutex();
+		}
+	}
+}
+
+/* EVENTS */
+
+CHANGE Reference {
+	IF (Ready = 0) RETURN;
+	Evaluate();
+}
+
+CHANGE Value {
+	IF (Ready = 0) RETURN;
+	Evaluate();
+}
+
+FUNCTION Main () {
+	WaitForInitializationComplete();
+	CacheGroup();
+	Ready = 1;
+	Evaluate();
+}
