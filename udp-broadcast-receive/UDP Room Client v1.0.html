@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDP Room Client v1.0</title>
+<style>
+  :root {
+    --ink: #14202b;
+    --muted: #4d6170;
+    --line: #c9d7e2;
+    --paper: #e8f0f5;
+    --card: #f7fbfd;
+    --blue: #1a4f73;
+    --blue-soft: #d5e6f2;
+    --header: #10202c;
+    --warn: #8a4b12;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font: 17px/1.55 "Segoe UI", Calibri, sans-serif;
+  }
+  header.banner {
+    background: var(--header);
+    color: #e7f2f8;
+    padding: 2.2rem 1.5rem 1.8rem;
+  }
+  header.banner .wrap, main, nav.toc, footer { max-width: 54rem; margin: 0 auto; }
+  h1 {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-weight: normal;
+    font-size: 2.3rem;
+    line-height: 1.15;
+    margin: 0 0 0.7rem;
+  }
+  header.banner p { margin: 0; max-width: 42rem; color: #d5e4ee; }
+  nav.toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    padding: 0.9rem 1.5rem;
+    background: #f7fbfd;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  nav.toc a { color: var(--blue); text-decoration: none; font-size: 0.92rem; }
+  nav.toc a:hover { text-decoration: underline; }
+  main { padding: 1.6rem 1.5rem 3rem; }
+  h2 {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-weight: normal;
+    font-size: 1.7rem;
+    margin: 2.2rem 0 0.6rem;
+  }
+  p { margin: 0.55rem 0; }
+  .note {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--blue);
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    margin: 1rem 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    margin: 0.8rem 0 1.2rem;
+    font-size: 0.95rem;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    background: var(--blue-soft);
+    font-weight: 600;
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  table.symbol { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.86rem; }
+  table.symbol th { font-family: "Segoe UI", Calibri, sans-serif; }
+  table.symbol td { width: 33%; }
+  table.symbol td.pad { background: #e7eef4; }
+  .sig { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.9em; font-weight: 600; }
+  pre.packet {
+    background: var(--header);
+    color: #e7f2f8;
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    overflow-x: auto;
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+  footer { padding: 0 1.5rem 2.6rem; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<header class="banner">
+  <div class="wrap">
+    <h1>UDP Room Client v1.0</h1>
+    <p>Put one of these on each room processor. The master runs UDP Room Server. This symbol answers the master's census poll, and it listens for the master's fire alarm and system commands.</p>
+  </div>
+</header>
+<nav class="toc">
+  <a href="#wire">Wire this</a>
+  <a href="#symbol">Symbol</a>
+  <a href="#census">Census</a>
+  <a href="#commands">System commands</a>
+  <a href="#fire">Fire alarm</a>
+  <a href="#enable">Enable</a>
+</nav>
+<main>
+  <h2 id="wire">Wire this</h2>
+  <p>Hold <span class="sig">Enable</span> high when the room should be on the network. <span class="sig">Enable_FB</span> follows it.</p>
+  <table>
+    <thead><tr><th>Connect</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td>Processor_MAC</td><td>The processor LAN MAC, 17 characters with colons. This is the MAC in the census reply.</td></tr>
+      <tr><td>Processor_Hostname</td><td>The processor hostname. This is the Data field in the census reply. Leave commas out.</td></tr>
+      <tr><td>Room Name</td><td>The room's census name. No spaces and no commas. The stored text is <span class="sig">NoSpaceRoomName</span>. Change it. Two rooms with the same name become one row on the master.</td></tr>
+      <tr><td>Room_Name</td><td>Optional. Connect this when the name has to come from logic. That string is the census name.</td></tr>
+    </tbody>
+  </table>
+  <p>Drive the room from the outputs. <span class="sig">System_Power_On</span> and <span class="sig">System_Power_Off</span> are pulses. Each <span class="sig">System_Preset_</span> output is a pulse. <span class="sig">Fire_Alarm_Active</span> and <span class="sig">Fire_Alarm_Normal</span> are levels. Use them for whatever that room should do.</p>
+  <div class="note">
+    <p>The program also needs UDP Census Client v1.0, UDP Broadcast and Receive v2.0, and UDP Extract Data v2.0. Keep <span class="sig">UdpCensusClient_v1.clz</span> next to the census client. 4-Series only. Leave this file next to the user module.</p>
+  </div>
+
+  <h2 id="symbol">Symbol</h2>
+  <p>Brackets on the symbol mark an optional pin.</p>
+  <table class="symbol">
+    <thead><tr><th>Input</th><th>Parameter</th><th>Output</th></tr></thead>
+    <tbody>
+      <tr><td>Enable</td><td>Room Name</td><td>Enable_FB</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td>Room_Name</td><td class="pad"></td><td>Fire_Alarm_Active</td></tr>
+      <tr><td>Processor_MAC</td><td class="pad"></td><td>Fire_Alarm_Normal</td></tr>
+      <tr><td>Processor_Hostname</td><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>System_Power_On</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>System_Power_Off</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>System_Preset_1</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>System_Preset_2</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>System_Preset_3</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>System_Preset_4</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>System_Preset_5</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>System_Preset_6</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Census_Client_Online_FB</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Fire_Alarm_Client_Online_FB</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Fire_Alarm_Server_Broadcast_Received_FB</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Fire_Alarm_Server_IP</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Fire_Alarm_Server_MAC</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Fire_Alarm_Server_Data</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Command_Client_Online_FB</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Command_Server_Broadcast_Received_FB</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Command_Server_IP</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Command_Server_MAC</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td><td>Command_Server_Data</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="census">Census</h2>
+  <p>Port <span class="sig">50001</span>. The master broadcasts <span class="sig">?POLL</span>. This room answers that master with one unicast:</p>
+  <pre class="packet">!HERE,MAC,UID,Data</pre>
+  <table>
+    <thead><tr><th>Field</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>MAC</td><td>Processor_MAC</td></tr>
+      <tr><td>UID</td><td>Room Name, or Room_Name when that input is connected</td></tr>
+      <tr><td>Data</td><td>Processor_Hostname</td></tr>
+    </tbody>
+  </table>
+  <p><span class="sig">Census_Client_Online_FB</span> is high while Enable is high and the census socket is open. The room does not keep its own list.</p>
+
+  <h2 id="commands">System commands</h2>
+  <p>Port <span class="sig">50003</span>. The room listens. A packet has to be <span class="sig">MAC,UID,Data</span>. The UID and the data token are exact, including case.</p>
+  <pre class="packet">AA:BB:CC:DD:EE:10,POWER,ON
+AA:BB:CC:DD:EE:10,POWER,OFF
+AA:BB:CC:DD:EE:10,PRESET,3</pre>
+  <table>
+    <thead><tr><th>UID</th><th>Data</th><th>Output</th></tr></thead>
+    <tbody>
+      <tr><td>POWER</td><td>ON</td><td>System_Power_On pulses for 0.1s.</td></tr>
+      <tr><td>POWER</td><td>OFF</td><td>System_Power_Off pulses for 0.1s.</td></tr>
+      <tr><td>PRESET</td><td>1 through 6</td><td>System_Preset_1 through System_Preset_6. That output pulses for 0.1s.</td></tr>
+    </tbody>
+  </table>
+  <p>The same token pulses again each time it arrives. Send the token by itself. A match on the start of the data field is enough, so extra text after the token can still match.</p>
+  <table>
+    <thead><tr><th>Signal</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td>Command_Client_Online_FB</td><td>High while Enable is high and this socket is open.</td></tr>
+      <tr><td>Command_Server_Broadcast_Received_FB</td><td>Goes high on the first POWER or PRESET match and stays high.</td></tr>
+      <tr><td>Command_Server_IP</td><td>Sender IP of the last accepted packet on this port.</td></tr>
+      <tr><td>Command_Server_MAC</td><td>MAC from that packet.</td></tr>
+      <tr><td>Command_Server_Data</td><td>The field after the second comma. Another UID still updates these three signals. It does not pulse power or a preset.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="fire">Fire alarm</h2>
+  <p>Port <span class="sig">50002</span>. The room listens for UID <span class="sig">FIRE</span>.</p>
+  <pre class="packet">AA:BB:CC:DD:EE:10,FIRE,ALARM
+AA:BB:CC:DD:EE:10,FIRE,NORMAL</pre>
+  <table>
+    <thead><tr><th>Data</th><th>Output</th></tr></thead>
+    <tbody>
+      <tr><td>ALARM</td><td>Fire_Alarm_Active goes high. Fire_Alarm_Normal goes low.</td></tr>
+      <tr><td>NORMAL</td><td>Fire_Alarm_Normal goes high. Fire_Alarm_Active goes low.</td></tr>
+    </tbody>
+  </table>
+  <p>These are levels, held while that data is still the match and Enable is high. They drop when the other token arrives, when FIRE packets stop for 300 seconds, or when Enable goes low. The master should repeat ALARM inside that 300 seconds if the alarm has to stay up. The default repeat is 60 seconds.</p>
+  <table>
+    <thead><tr><th>Signal</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td>Fire_Alarm_Client_Online_FB</td><td>High while Enable is high and this socket is open.</td></tr>
+      <tr><td>Fire_Alarm_Server_Broadcast_Received_FB</td><td>High while FIRE packets are coming in. It drops 300 seconds after the last match.</td></tr>
+      <tr><td>Fire_Alarm_Server_IP</td><td>Sender IP of the last accepted packet on this port.</td></tr>
+      <tr><td>Fire_Alarm_Server_MAC</td><td>MAC from that packet.</td></tr>
+      <tr><td>Fire_Alarm_Server_Data</td><td>The field after the second comma.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="enable">Enable</h2>
+  <p>Enable high opens all three sockets. Enable low closes them. While Enable is low, every digital output is low. The serial outputs hold the last text: the command and fire-alarm server strings.</p>
+</main>
+<footer>
+  <p>UDP Room Client v1.0. Press F1 on the symbol. Leave this file next to the module.</p>
+</footer>
+</body>
+</html>

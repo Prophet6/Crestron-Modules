@@ -1,0 +1,177 @@
+#HELP_BEGIN
+UDP Census Server v1.0
+
+4-Series. UdpCensusServer_v1.clz must sit in this folder. SPlusCC
+does not rebuild that library.
+
+This socket defaults to UDP 50001. It polls and keeps up to 64
+clients. It does not answer polls and it does not insert itself.
+
+Misses is how many consecutive polls a client can miss before it
+leaves the list. Misses_Override 0 uses that parameter.
+Sort_By is 1 IP, 2 MAC, 3 UID. Sort_Override 0 uses that parameter.
+
+A port outside 1024-65535 becomes 50001.
+
+Press F1 for UDP Census Server v1.0.html. Leave that file next to
+this module.
+
+-- VERSION HISTORY --
+v1.0  2026-12-08
+- Collect only. 64 clients, FIFO past that, miss count, sortable list.
+
+#HELP_END
+
+/* COMPILER DIRECTIVES */
+
+#HELP_PDF_FILE "UDP Census Server v1.0.html"
+#CATEGORY "0" // Hidden
+#DEFAULT_VOLATILE
+#USER_SIMPLSHARP_LIBRARY "UdpCensusServer_v1"
+
+/* INPUTS & OUTPUTS */
+
+DIGITAL_INPUT	Enable, Poll;
+ANALOG_INPUT	_SKIP_, Misses_Override, Sort_Override;
+
+DIGITAL_OUTPUT	Enable_FB, Polling_FB,
+				_SKIP_, _SKIP_, _SKIP_,
+				Client_Online[64];
+ANALOG_OUTPUT	_SKIP_, Count;
+STRING_OUTPUT	_SKIP_, Client_IP[64], Client_MAC[64], Client_UID[64], Client_Data[64];
+
+INTEGER_PARAMETER	UDP_Port, Poll_Window, Poll_Interval, Misses, Sort_By;
+
+/* PROPERTIES */
+
+#BEGIN_PARAMETER_PROPERTIES UDP_Port
+	propValidUnits =		unitDecimal;
+	propDefaultUnit =		unitDecimal;
+	propBounds =			1024d, 65535d;
+	propShortDescription =	"UDP port";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Poll_Window
+	propValidUnits =		unitTime;
+	propDefaultUnit =		unitTime;
+	propBounds =			0.5s, 30s;
+	propShortDescription =	"How long to accept answers after a poll";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Poll_Interval
+	propValidUnits =		unitTime;
+	propDefaultUnit =		unitTime;
+	propBounds =			0s, 600s;
+	propShortDescription =	"Time between polls. 0s polls only on the Poll pulse.";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Misses
+	propValidUnits =		unitDecimal;
+	propDefaultUnit =		unitDecimal;
+	propBounds =			1d, 100d;
+	propShortDescription =	"Consecutive missed polls before a client is removed";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Sort_By
+	propValidUnits =		unitDecimal;
+	propDefaultUnit =		unitDecimal;
+	propBounds =			1d, 3d;
+	propShortDescription =	"Order of the client list";
+#END_PARAMETER_PROPERTIES
+
+/* GLOBAL VARIABLES */
+
+STRING		NoticeBuf[160], IpBuf[16], MacBuf[18], UidBuf[32], DataBuf[128];
+STRING		LastIp[64][16], LastMac[64][18], LastUid[64][32], LastData[64][128];
+INTEGER		LastOn[64];
+UdpCensusServer	Core;
+
+/* FUNCTIONS */
+
+FUNCTION PushSetup() {
+	INTEGER miss, sort;
+
+	miss = Misses;
+	sort = Sort_By;
+	If (Misses_Override <> 0) miss = Misses_Override;
+	If (Sort_Override >= 1) {
+		If (Sort_Override <= 3) sort = Sort_Override;
+	}
+	Core.Configure(UDP_Port, Poll_Interval, Poll_Window, miss, sort);
+}
+
+FUNCTION WriteRow(INTEGER row) {
+	If (CompareStrings(LastIp[row], IpBuf) <> 0) {
+		LastIp[row] = IpBuf;
+		Client_IP[row] = IpBuf;
+	}
+	If (CompareStrings(LastMac[row], MacBuf) <> 0) {
+		LastMac[row] = MacBuf;
+		Client_MAC[row] = MacBuf;
+	}
+	If (CompareStrings(LastUid[row], UidBuf) <> 0) {
+		LastUid[row] = UidBuf;
+		Client_UID[row] = UidBuf;
+	}
+	If (CompareStrings(LastData[row], DataBuf) <> 0) {
+		LastData[row] = DataBuf;
+		Client_Data[row] = DataBuf;
+	}
+}
+
+/* CALLBACKS */
+
+CALLBACK FUNCTION HandleCensus (Integer socketOpen, Integer windowOpen, Integer rowCount) {
+	If (Enable_FB <> socketOpen) Enable_FB = socketOpen;
+	If (Polling_FB <> windowOpen) Polling_FB = windowOpen;
+	If (Count <> rowCount) Count = rowCount;
+}
+
+CALLBACK FUNCTION HandleNotice (String noticeText) {
+	NoticeBuf = noticeText;
+	GenerateUserNotice("%s", NoticeBuf);
+}
+
+CALLBACK FUNCTION HandleRow (Integer row, String ip, String mac, String uid, String data, Integer online) {
+	If (row < 1) Return;
+	If (row > 64) Return;
+	IpBuf = ip;
+	MacBuf = mac;
+	UidBuf = uid;
+	DataBuf = data;
+	WriteRow(row);
+	If (LastOn[row] <> online) {
+		LastOn[row] = online;
+		Client_Online[row] = online;
+	}
+}
+
+/* EVENT HANDLERS */
+
+CHANGE Enable {
+	If (Enable = 1) Core.Open();
+	Else Core.Close();
+}
+
+PUSH Poll {
+	Core.PollNow();
+}
+
+CHANGE Sort_Override {
+	PushSetup();
+}
+
+CHANGE Misses_Override {
+	PushSetup();
+}
+
+/* MAIN */
+
+FUNCTION Main() {
+	RegisterDelegate(Core, OnCensus, HandleCensus);
+	RegisterDelegate(Core, OnRow, HandleRow);
+	RegisterDelegate(Core, OnNotice, HandleNotice);
+	WaitForInitializationComplete();
+	PushSetup();
+	If (Enable = 1) Core.Open();
+}

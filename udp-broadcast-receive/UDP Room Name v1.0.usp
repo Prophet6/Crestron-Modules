@@ -1,0 +1,52 @@
+#HELP_BEGIN
+UDP Room Name v1.0
+
+The Name output is Override when that string is not empty. Otherwise
+it is the Master_Name parameter.
+
+-- VERSION HISTORY --
+v1.0  2026-12-09
+- Non-empty override replaces the parameter.
+
+#HELP_END
+
+/* COMPILER DIRECTIVES */
+
+#CATEGORY "0" // Hidden
+#DEFAULT_VOLATILE
+
+/* INPUTS & OUTPUTS */
+
+STRING_INPUT	Override[200];
+STRING_OUTPUT	Name;
+
+STRING_PARAMETER	Master_Name[200];
+
+/* PROPERTIES */
+
+#BEGIN_PARAMETER_PROPERTIES Master_Name
+	propValidUnits =		unitString;
+	propDefaultUnit =		unitString;
+	propDefaultValue =		"";
+	propShortDescription =	"Name used when Override is empty";
+#END_PARAMETER_PROPERTIES
+
+/* FUNCTIONS */
+
+FUNCTION Apply() {
+	If (LEN(Override) = 0) {
+		Name = Master_Name;
+	}
+	Else {
+		Name = Override;
+	}
+}
+
+CHANGE Override {
+	Apply();
+}
+
+FUNCTION Main() {
+	Apply();
+	WaitForInitializationComplete();
+}

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDP Broadcast and Receive v2.1</title>
+<style>
+  body { margin: 2rem auto; max-width: 46rem; font: 17px/1.55 "Segoe UI", Calibri, sans-serif; color: #14202b; }
+  code, .sig { font-family: Consolas, "Cascadia Mono", monospace; }
+</style>
+</head>
+<body>
+<h1>UDP Broadcast and Receive v2.1</h1>
+<p>Same socket as v2.0, plus <span class="sig">Destination</span>.</p>
+<p>While <span class="sig">Destination</span> holds a valid IPv4 address, other than <span class="sig">0.0.0.0</span> and <span class="sig">255.255.255.255</span>, every transmission from this socket is a unicast to that address. The listen socket is aimed at that IP for the send, then put back on <span class="sig">255.255.255.255</span>. Clearing <span class="sig">Destination</span>, or putting a value that is not an IPv4 address, sends to <span class="sig">255.255.255.255</span> again.</p>
+<p>An empty Data change still does not transmit. Leave <span class="sig">Destination</span> unwired to keep the v2.0 all-rooms send. The port default is 50002.</p>
+</body>
+</html>

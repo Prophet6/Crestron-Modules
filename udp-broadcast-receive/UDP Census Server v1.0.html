@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDP Census Server v1.0</title>
+<style>
+  body { margin: 2rem auto; max-width: 46rem; font: 17px/1.55 "Segoe UI", Calibri, sans-serif; color: #14202b; }
+  code, .sig { font-family: Consolas, "Cascadia Mono", monospace; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.55rem; border-bottom: 1px solid #c9d7e2; }
+  th { background: #d5e6f2; }
+</style>
+</head>
+<body>
+<h1>UDP Census Server v1.0</h1>
+<p>Polls for census clients and keeps the list. It does not answer polls and it does not insert this processor.</p>
+<p>The socket defaults to UDP <span class="sig">50001</span>. A port outside 1024–65535 becomes 50001. Hold <span class="sig">Enable</span>. <span class="sig">Poll</span> runs one census now. <span class="sig">Poll_Interval</span> 0s waits for that pulse. Any other period also polls when the socket opens.</p>
+<p>Clients answer with <span class="sig">!HERE,MAC,UID,Data</span>. The list holds 64 clients. A 65th new client pushes out the oldest. A client that misses <span class="sig">Misses</span> polls in a row is removed. The default is 3. <span class="sig">Misses_Override</span> 0 uses the parameter. Any other value is the miss count.</p>
+<p><span class="sig">Sort_By</span> is 1 IP, 2 MAC, or 3 UID. The default is 1. <span class="sig">Sort_Override</span> 0, or any value outside 1 through 3, uses the parameter. IP order is numeric.</p>
+<p><span class="sig">Census_Count</span> is how many slots are filled. Rows 1 through 64 are <span class="sig">Client_Online</span>, <span class="sig">Client_IP</span>, <span class="sig">Client_MAC</span>, <span class="sig">Client_UID</span>, and <span class="sig">Client_Data</span>, in the current sort. An empty row is blank and its online feedback is low.</p>
+<p><span class="sig">UdpCensusServer_v1.clz</span> must sit next to this module. 4-Series only.</p>
+</body>
+</html>

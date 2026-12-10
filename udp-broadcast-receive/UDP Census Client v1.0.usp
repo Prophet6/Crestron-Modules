@@ -1,0 +1,95 @@
+#HELP_BEGIN
+UDP Census Client v1.0
+
+4-Series. UdpCensusClient_v1.clz must sit in this folder. SPlusCC
+does not rebuild that library.
+
+This socket defaults to UDP 50001. It answers ?POLL with
+!HERE,MAC,UID,Data. It does not keep a list.
+
+Mac may be longer than 17 characters. The reply MAC is still
+17 characters with colons.
+
+A port outside 1024-65535 becomes 50001.
+
+Press F1 for UDP Census Client v1.0.html. Leave that file next to
+this module.
+
+-- VERSION HISTORY --
+v1.0  2026-12-08
+- Answer only. No poll and no client list.
+- 2026-12-10: Mac accepts a serial longer than 17 characters.
+
+#HELP_END
+
+/* COMPILER DIRECTIVES */
+
+#HELP_PDF_FILE "UDP Census Client v1.0.html"
+#CATEGORY "0" // Hidden
+#DEFAULT_VOLATILE
+#USER_SIMPLSHARP_LIBRARY "UdpCensusClient_v1"
+
+/* INPUTS & OUTPUTS */
+
+DIGITAL_INPUT	Enable;
+STRING_INPUT	Mac[64], UID[32], Data[128];
+
+DIGITAL_OUTPUT	Enable_FB;
+
+INTEGER_PARAMETER	UDP_Port;
+
+/* PROPERTIES */
+
+#BEGIN_PARAMETER_PROPERTIES UDP_Port
+	propValidUnits =		unitDecimal;
+	propDefaultUnit =		unitDecimal;
+	propBounds =			1024d, 65535d;
+	propDefaultValue =		50001d;
+	propShortDescription =	"UDP port";
+#END_PARAMETER_PROPERTIES
+
+/* GLOBAL VARIABLES */
+
+STRING		NoticeBuf[160];
+UdpCensusClient	Core;
+
+/* CALLBACKS */
+
+CALLBACK FUNCTION HandleCensus (Integer socketOpen) {
+	If (Enable_FB <> socketOpen) Enable_FB = socketOpen;
+}
+
+CALLBACK FUNCTION HandleNotice (String noticeText) {
+	NoticeBuf = noticeText;
+	GenerateUserNotice("%s", NoticeBuf);
+}
+
+/* EVENT HANDLERS */
+
+CHANGE Enable {
+	If (Enable = 1) Core.Open();
+	Else Core.Close();
+}
+
+CHANGE Mac {
+	Core.SetIdentity(Mac, UID, Data);
+}
+
+CHANGE UID {
+	Core.SetIdentity(Mac, UID, Data);
+}
+
+CHANGE Data {
+	Core.SetIdentity(Mac, UID, Data);
+}
+
+/* MAIN */
+
+FUNCTION Main() {
+	RegisterDelegate(Core, OnCensus, HandleCensus);
+	RegisterDelegate(Core, OnNotice, HandleNotice);
+	WaitForInitializationComplete();
+	Core.Configure(UDP_Port);
+	Core.SetIdentity(Mac, UID, Data);
+	If (Enable = 1) Core.Open();
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDP Census Client v1.0</title>
+<style>
+  body { margin: 2rem auto; max-width: 46rem; font: 17px/1.55 "Segoe UI", Calibri, sans-serif; color: #14202b; }
+  code, .sig { font-family: Consolas, "Cascadia Mono", monospace; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.55rem; border-bottom: 1px solid #c9d7e2; }
+  th { background: #d5e6f2; }
+</style>
+</head>
+<body>
+<h1>UDP Census Client v1.0</h1>
+<p>Answers a census poll. It does not keep a list and it does not poll.</p>
+<p>The socket defaults to UDP <span class="sig">50001</span>. A port outside 1024–65535 becomes 50001. Hold <span class="sig">Enable</span>. A <span class="sig">?POLL</span> is answered with:</p>
+<pre>!HERE,MAC,UID,Data</pre>
+<table>
+  <thead><tr><th>Input</th><th>Role</th></tr></thead>
+  <tbody>
+    <tr><td>Enable</td><td>High opens the socket. <span class="sig">Enable_FB</span> is high while it is open.</td></tr>
+    <tr><td>Mac</td><td>MAC in the reply. 12 hex digits, or 17 characters with colons or dashes. A longer serial is accepted. The reply uses colons.</td></tr>
+    <tr><td>UID</td><td>Name in the reply. No comma. Up to 32 bytes.</td></tr>
+    <tr><td>Data</td><td>Extra text in the reply. No comma. Up to 128 bytes.</td></tr>
+  </tbody>
+</table>
+<p>A poll from this processor's own LAN address is not answered. <span class="sig">UdpCensusClient_v1.clz</span> must sit next to this module. 4-Series only.</p>
+</body>
+</html>

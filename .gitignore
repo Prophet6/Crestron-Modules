@@ -7,6 +7,7 @@ _archive/
 *.paused-*
 *token*.txt
 compile-log*.txt
+udp-broadcast-receive/logfile.txt
 
 # Archives / field packages
 *_archive.zip
@@ -53,7 +54,8 @@ SPlsWork/
 !enttec-ethergate-mk2/EtherGate_v1.clz
 !file-reader/FileReader_v3.clz
 !remote-file-sync/RemoteFileSync_v1.clz
-!udp-broadcast-receive/UdpCensus_v1.clz
+!udp-broadcast-receive/UdpCensusClient_v1.clz
+!udp-broadcast-receive/UdpCensusServer_v1.clz
 !teams-room-help/TeamsRoomHelp_v1.clz
 !iv-cam-ptz/IvCamPtz_v1.clz
 !websocket-token/Websocket Token Manager.clz

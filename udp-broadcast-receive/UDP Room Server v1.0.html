@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDP Room Server v1.0</title>
+<style>
+  :root {
+    --ink: #14202b;
+    --muted: #4d6170;
+    --line: #c9d7e2;
+    --paper: #e8f0f5;
+    --card: #f7fbfd;
+    --blue: #1a4f73;
+    --blue-soft: #d5e6f2;
+    --header: #10202c;
+    --warn: #8a4b12;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font: 17px/1.55 "Segoe UI", Calibri, sans-serif;
+  }
+  header.banner {
+    background: var(--header);
+    color: #e7f2f8;
+    padding: 2.2rem 1.5rem 1.8rem;
+  }
+  header.banner .wrap, main, nav.toc, footer { max-width: 54rem; margin: 0 auto; }
+  h1 {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-weight: normal;
+    font-size: 2.3rem;
+    line-height: 1.15;
+    margin: 0 0 0.7rem;
+  }
+  header.banner p { margin: 0; max-width: 42rem; color: #d5e4ee; }
+  nav.toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    padding: 0.9rem 1.5rem;
+    background: #f7fbfd;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  nav.toc a { color: var(--blue); text-decoration: none; font-size: 0.92rem; }
+  nav.toc a:hover { text-decoration: underline; }
+  main { padding: 1.6rem 1.5rem 3rem; }
+  h2 {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-weight: normal;
+    font-size: 1.7rem;
+    margin: 2.2rem 0 0.6rem;
+  }
+  p { margin: 0.55rem 0; }
+  .note {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--blue);
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    margin: 1rem 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    margin: 0.8rem 0 1.2rem;
+    font-size: 0.95rem;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    background: var(--blue-soft);
+    font-weight: 600;
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  table.symbol { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.86rem; }
+  table.symbol th { font-family: "Segoe UI", Calibri, sans-serif; }
+  table.symbol td { width: 33%; }
+  table.symbol td.pad { background: #e7eef4; }
+  .sig { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.9em; font-weight: 600; }
+  pre.packet {
+    background: var(--header);
+    color: #e7f2f8;
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    overflow-x: auto;
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+  footer { padding: 0 1.5rem 2.6rem; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<header class="banner">
+  <div class="wrap">
+    <h1>UDP Room Server v1.0</h1>
+    <p>Put one of these on the master processor. Each room runs UDP Room Client. This symbol polls the rooms, keeps the list, broadcasts the fire alarm, and sends power and preset commands.</p>
+  </div>
+</header>
+<nav class="toc">
+  <a href="#wire">Wire this</a>
+  <a href="#symbol">Symbol</a>
+  <a href="#list">Client list</a>
+  <a href="#fire">Fire alarm</a>
+  <a href="#commands">System commands</a>
+</nav>
+<main>
+  <h2 id="wire">Wire this</h2>
+  <p>Hold <span class="sig">Enable</span> high. <span class="sig">Enable_FB</span> follows it. One master on these ports. A second copy also polls, and it also sends the alarm and the commands.</p>
+  <table>
+    <thead><tr><th>Connect</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td>Processor_MAC</td><td>The master LAN MAC, 17 characters with colons. This MAC is in every fire and command packet.</td></tr>
+      <tr><td>Processor_Hostname</td><td>The master hostname. Required on the symbol. The master is not a row in the client list.</td></tr>
+      <tr><td>Master Name</td><td>A name for this processor. No spaces and no commas. The stored text is <span class="sig">Master</span>.</td></tr>
+      <tr><td>Master_Name</td><td>Optional. Connect this when the name has to come from logic. That string replaces the parameter.</td></tr>
+      <tr><td>Fire_Alarm</td><td>The alarm contact. High sends ALARM and keeps repeating it. Low sends NORMAL once.</td></tr>
+      <tr><td>System_Power_On, System_Power_Off, System_Preset_1 through 6</td><td>Pulse the input that matches the command you want the rooms to run.</td></tr>
+      <tr><td>Command_Index</td><td>0 sends that pulse to every room. 1 through 64 sends it to that row of the list.</td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <p>The program also needs UDP Census Server v1.0, UDP Broadcast and Receive v2.1, UDP Room Command v1.0, and High-Low State. Keep <span class="sig">UdpCensusServer_v1.clz</span> next to the census server. 4-Series only. Leave this file next to the user module.</p>
+  </div>
+
+  <h2 id="symbol">Symbol</h2>
+  <p>Brackets on the symbol mark an optional pin. The client groups start on the <span class="sig">Command_Index</span> row. Parameters are the last rows.</p>
+  <table class="symbol">
+    <thead><tr><th>Input</th><th>Output</th></tr></thead>
+    <tbody>
+      <tr><td>Enable</td><td>Enable_FB</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td>Master_Name</td><td class="pad"></td></tr>
+      <tr><td>Processor_MAC</td><td class="pad"></td></tr>
+      <tr><td>Processor_Hostname</td><td class="pad"></td></tr>
+      <tr><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td>Fire_Alarm</td><td>Fire_State_FB</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td>Poll</td><td>Census_Polling_FB</td></tr>
+      <tr><td>Misses</td><td class="pad"></td></tr>
+      <tr><td>Sort</td><td>Census_Count</td></tr>
+      <tr><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td>System_Power_On</td><td>Command_Busy_FB</td></tr>
+      <tr><td>System_Power_Off</td><td class="pad"></td></tr>
+      <tr><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td>System_Preset_1</td><td class="pad"></td></tr>
+      <tr><td>System_Preset_2</td><td class="pad"></td></tr>
+      <tr><td>System_Preset_3</td><td class="pad"></td></tr>
+      <tr><td>System_Preset_4</td><td class="pad"></td></tr>
+      <tr><td>System_Preset_5</td><td class="pad"></td></tr>
+      <tr><td>System_Preset_6</td><td class="pad"></td></tr>
+      <tr><td class="pad"></td><td class="pad"></td></tr>
+      <tr><td>Command_Index</td><td>Client_Online group</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>Parameter</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Master Name</td><td>Master</td><td>Name of this processor. No spaces and no commas.</td></tr>
+      <tr><td>Poll Interval</td><td>30s</td><td>Time between polls. 0s polls only when Poll is pulsed.</td></tr>
+      <tr><td>Poll Window</td><td>3s</td><td>How long answers are accepted after a poll.</td></tr>
+      <tr><td>Fire Repeat</td><td>60s</td><td>How often ALARM is sent again while Fire_Alarm is high.</td></tr>
+      <tr><td>Misses</td><td>3</td><td>Consecutive missed polls before a client leaves the list.</td></tr>
+      <tr><td>Sort</td><td>3, UID</td><td>1 is IP, 2 is MAC, 3 is UID.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="list">Client list</h2>
+  <p>Port <span class="sig">50001</span>. The master broadcasts <span class="sig">?POLL</span>. Each room answers <span class="sig">!HERE,MAC,UID,Data</span>. This processor is not a row. <span class="sig">Poll</span> runs a census now. <span class="sig">Census_Polling_FB</span> is high during the answer window. <span class="sig">Census_Count</span> is how many of the 64 slots are filled.</p>
+  <p>Five groups follow <span class="sig">Command_Index</span>. Each group has 64 signals and can be collapsed. Row 1 is the first client in the current sort.</p>
+  <table>
+    <thead><tr><th>Group</th><th>What row <em>n</em> holds</th></tr></thead>
+    <tbody>
+      <tr><td>Client_Online</td><td>High while that client answered the latest poll and has not been dropped.</td></tr>
+      <tr><td>Client_IP</td><td>The room's address. A command to one room is sent here.</td></tr>
+      <tr><td>Client_MAC</td><td>MAC from the room's reply.</td></tr>
+      <tr><td>Client_UID</td><td>The room's Room Name.</td></tr>
+      <tr><td>Client_Data</td><td>The room's hostname.</td></tr>
+    </tbody>
+  </table>
+  <p>An empty row is blank and its online feedback is low. The list holds 64 clients. A new client past that pushes out the oldest.</p>
+  <p><span class="sig">Misses</span> is the parameter, default 3. A client leaves after that many polls in a row with no reply. A reply clears that client's count. The <span class="sig">Misses</span> input at 0 uses the parameter. Any other value is the count.</p>
+  <p><span class="sig">Sort</span> is 1 for IP, 2 for MAC, or 3 for UID. The default is 3. The <span class="sig">Sort</span> input at 1, 2, or 3 replaces the parameter. Any other value uses the parameter. IP order is numeric. MAC and UID are character order. <span class="sig">Command_Index</span> uses this order, so changing the sort changes which room is row 1.</p>
+
+  <h2 id="fire">Fire alarm</h2>
+  <p>Port <span class="sig">50002</span>. The packet is broadcast. UID is <span class="sig">FIRE</span>.</p>
+  <pre class="packet">AA:BB:CC:DD:EE:10,FIRE,ALARM
+AA:BB:CC:DD:EE:10,FIRE,NORMAL</pre>
+  <p><span class="sig">Fire_Alarm</span> high sends <span class="sig">ALARM</span> and repeats it at <span class="sig">Fire Repeat</span>. Low sends <span class="sig">NORMAL</span> once and the repeat stops. <span class="sig">Fire_State_FB</span> follows the contact while Enable is high.</p>
+  <p>Each room drops its alarm 300 seconds after the last FIRE packet. Keep Fire Repeat under that if the rooms should stay in alarm. The default 60 seconds does.</p>
+
+  <h2 id="commands">System commands</h2>
+  <p>Port <span class="sig">50003</span>. Pulse one input. The module sends one packet for that press.</p>
+  <pre class="packet">AA:BB:CC:DD:EE:10,POWER,ON
+AA:BB:CC:DD:EE:10,POWER,OFF
+AA:BB:CC:DD:EE:10,PRESET,3</pre>
+  <table>
+    <thead><tr><th>Pulse</th><th>Packet</th></tr></thead>
+    <tbody>
+      <tr><td>System_Power_On</td><td>UID POWER, data ON</td></tr>
+      <tr><td>System_Power_Off</td><td>UID POWER, data OFF</td></tr>
+      <tr><td>System_Preset_1 through System_Preset_6</td><td>UID PRESET, data 1 through 6</td></tr>
+    </tbody>
+  </table>
+  <p><span class="sig">Command_Index</span> 0 sends the packet to every room. 1 through 64 sends it to that row, and only when <span class="sig">Client_Online</span> for that row is high. An empty row does not send. The row numbers follow the current sort.</p>
+  <p><span class="sig">Command_Busy_FB</span> is high while a command is going out. Presses that arrive during that time wait in a queue of 8.</p>
+</main>
+<footer>
+  <p>UDP Room Server v1.0. Press F1 on the symbol. Leave this file next to the module.</p>
+</footer>
+</body>
+</html>

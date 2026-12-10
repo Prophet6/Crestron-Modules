@@ -1,0 +1,65 @@
+#HELP_BEGIN
+UDP Room Fire v1.0
+
+Holds ALARM while Alarm is high and NORMAL while it is low.
+Pulses Refresh on the Repeat interval while Alarm is high, and once
+when the socket opens.
+
+-- VERSION HISTORY --
+v1.0  2026-12-08
+- Level to ALARM or NORMAL. Repeat only while the contact is high.
+
+#HELP_END
+
+/* COMPILER DIRECTIVES */
+
+#CATEGORY "0" // Hidden
+#DEFAULT_VOLATILE
+
+/* INPUTS & OUTPUTS */
+
+DIGITAL_INPUT	Alarm, Socket_FB;
+DIGITAL_OUTPUT	Refresh;
+STRING_OUTPUT	AlarmData, FireUid;
+
+INTEGER_PARAMETER	Repeat;
+
+/* PROPERTIES */
+
+#BEGIN_PARAMETER_PROPERTIES Repeat
+	propValidUnits =		unitTime;
+	propDefaultUnit =		unitTime;
+	propBounds =			1s, 600s;
+	propDefaultValue =		60s;
+	propShortDescription =	"How often to repeat ALARM while the contact is high";
+#END_PARAMETER_PROPERTIES
+
+/* GLOBAL VARIABLES */
+
+INTEGER		WaitFor;
+
+/* EVENT HANDLERS */
+
+CHANGE Socket_FB {
+	If (Socket_FB = 1) Pulse(5, Refresh);
+}
+
+CHANGE Alarm {
+	If (Alarm = 1) AlarmData = "ALARM";
+	Else AlarmData = "NORMAL";
+}
+
+/* MAIN */
+
+FUNCTION Main() {
+	WaitForInitializationComplete();
+	FireUid = "FIRE";
+	If (Alarm = 1) AlarmData = "ALARM";
+	Else AlarmData = "NORMAL";
+	WHILE (1) {
+		WaitFor = Repeat;
+		If (WaitFor < 100) WaitFor = 100;
+		Delay(WaitFor);
+		If (Alarm = 1) Pulse(5, Refresh);
+	}
+}

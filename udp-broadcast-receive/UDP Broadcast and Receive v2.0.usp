@@ -1,7 +1,7 @@
 #HELP_BEGIN
 UDP Broadcast and Receive v2.0
 
-4-Series. This socket defaults to UDP 50001.
+4-Series. This socket defaults to UDP 50002.
 
 A CR or LF ends one received datagram. Two processor announces have
 neither, so two of those can still arrive as one buffer.
@@ -20,6 +20,7 @@ help for UDP Extract Data v2.0. Leave it next to both modules.
 
 -- VERSION HISTORY --
 v2.0  2026-10-19
+- 2026-12-08: UDP_Port default is 50002
 - 2026-11-03: F1 opens UDP Beacon and Extract v2.0.html, shared with Extract
 - 2026-11-02: CR or LF ends one received datagram, so a second copy
   concatenated in SocketRxBuf is not stored in Received_Data
@@ -64,7 +65,7 @@ INTEGER_PARAMETER	UDP_Port, Enforce_Format, Announce_Interval, Reply;
 	propValidUnits =		unitDecimal;
 	propDefaultUnit =		unitDecimal;
 	propBounds =			1024d, 65535d;
-	propDefaultValue =		50001d;
+	propDefaultValue =		50002d;
 	propShortDescription =	"UDP port";
 #END_PARAMETER_PROPERTIES
 

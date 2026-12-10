@@ -239,7 +239,7 @@ MAC,UID,Data  ── broadcast ──►  UDP Broadcast and Receive
   <table>
     <thead><tr><th>Parameter</th><th>Default</th><th>Range</th></tr></thead>
     <tbody>
-      <tr><td>UDP_Port</td><td>50001</td><td>1024–65535.</td></tr>
+      <tr><td>UDP_Port</td><td>50002</td><td>1024–65535.</td></tr>
       <tr><td>Enforce_Format</td><td>No enforcement</td><td>No enforcement, or Enforce MAC,UID,Data.</td></tr>
       <tr><td>Announce_Interval</td><td>5s</td><td>0s–600s. 0s sends only on Retrigger or a non-empty Data change.</td></tr>
       <tr><td>Reply</td><td>Off</td><td>Off, or Once per new sender.</td></tr>
@@ -302,7 +302,7 @@ MAC,UID,Data  ── broadcast ──►  UDP Broadcast and Receive
 
   <h2 id="versions">Versions</h2>
   <h3>UDP Broadcast and Receive v2.0</h3>
-  <p>2026-10-19. Timed announce, Packet_Rx, and an optional once-per-sender reply. v1.3 remains in the archive and sends only on Retrigger or a non-empty Data change. Later edits in v2.0: a CR or LF ends one received datagram, and the received strings and Enable_FB update only when the value changes. F1 on this symbol opens this file.</p>
+  <p>2026-10-19. Timed announce, Packet_Rx, and an optional once-per-sender reply. v1.3 remains in the archive and sends only on Retrigger or a non-empty Data change. Later edits in v2.0: a CR or LF ends one received datagram, and the received strings and Enable_FB update only when the value changes. UDP_Port defaults to 50002. F1 on this symbol opens this file.</p>
   <h3>UDP Extract Data v2.0</h3>
   <p>2026-10-18. Packet_Rx matches immediately. Online_FB and Timeout were added. 0s keeps the last match. Any other time clears the peer when packets stop. Peer outputs update only when the value changes. v1.0 remains in the archive. It has no Online_FB and holds a peer until a newer match replaces it.</p>
   <p>The full version list is in the SIMPL+ help on each symbol.</p>

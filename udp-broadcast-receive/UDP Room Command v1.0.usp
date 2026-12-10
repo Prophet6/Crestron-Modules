@@ -1,0 +1,122 @@
+#HELP_BEGIN
+UDP Room Command v1.0
+
+Sends one POWER or PRESET packet for each press. Command_Index 0
+leaves Destination empty. 1 through 64 copies that client IP when
+the client is online. The beacon sends on the Data change.
+
+-- VERSION HISTORY --
+v1.0  2026-12-08
+- One queued command at a time. Clear Data, set UID and Destination, set Data.
+
+#HELP_END
+
+/* COMPILER DIRECTIVES */
+
+#CATEGORY "0" // Hidden
+#DEFAULT_VOLATILE
+
+/* INPUTS & OUTPUTS */
+
+DIGITAL_INPUT	Power_On, Power_Off,
+				Preset_1, Preset_2, Preset_3, Preset_4, Preset_5, Preset_6,
+				Client_Online[64];
+ANALOG_INPUT	Command_Index;
+STRING_INPUT	Client_IP[64][16];
+
+STRING_OUTPUT	UID, Data, Destination;
+DIGITAL_OUTPUT	Busy_FB;
+
+/* GLOBAL VARIABLES */
+
+INTEGER		Q[8], QCount, Busy;
+
+/* FUNCTIONS */
+
+FUNCTION SendQueued() {
+	INTEGER code, i, idx;
+	STRING token[8], who[8], dest[16];
+
+	If (Busy = 1) Return;
+	Busy = 1;
+	If (Busy_FB <> 1) Busy_FB = 1;
+	WHILE (QCount > 0) {
+		code = Q[1];
+		For (i = 1 to QCount - 1) Q[i] = Q[i + 1];
+		Q[QCount] = 0;
+		QCount = QCount - 1;
+		Data = "";
+		Delay(10);
+		If ((code = 1) || (code = 2)) who = "POWER";
+		Else who = "PRESET";
+		UID = who;
+		dest = "";
+		idx = Command_Index;
+		If ((idx >= 1) && (idx <= 64)) {
+			If (Client_Online[idx] = 1) dest = Client_IP[idx];
+			Else code = 0;
+		}
+		If (code = 0) {
+			Destination = "";
+		}
+		Else {
+			Destination = dest;
+			Delay(10);
+			If (code = 1) token = "ON";
+			Else If (code = 2) token = "OFF";
+			Else token = ITOA(code - 2);
+			Data = token;
+			Delay(10);
+			Destination = "";
+		}
+	}
+	Busy = 0;
+	If (Busy_FB <> 0) Busy_FB = 0;
+}
+
+FUNCTION Enqueue(INTEGER code) {
+	If (QCount >= 8) Return;
+	QCount = QCount + 1;
+	Q[QCount] = code;
+	SendQueued();
+}
+
+/* EVENT HANDLERS */
+
+PUSH Power_On {
+	Enqueue(1);
+}
+
+PUSH Power_Off {
+	Enqueue(2);
+}
+
+PUSH Preset_1 {
+	Enqueue(3);
+}
+
+PUSH Preset_2 {
+	Enqueue(4);
+}
+
+PUSH Preset_3 {
+	Enqueue(5);
+}
+
+PUSH Preset_4 {
+	Enqueue(6);
+}
+
+PUSH Preset_5 {
+	Enqueue(7);
+}
+
+PUSH Preset_6 {
+	Enqueue(8);
+}
+
+/* MAIN */
+
+FUNCTION Main() {
+	WaitForInitializationComplete();
+}
