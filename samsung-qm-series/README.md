@@ -32,3 +32,5 @@ This project is not affiliated with Crestron Electronics or Samsung.
 | Any other MDC command | `Raw_Command`, `Raw_Data`, `Send_Raw_Set`, or `Send_Raw_Get` |
 
 `Poll_Enable` queries power, volume, mute, input, and picture size, one query each `Poll_Interval`. A reply starts with `AA FF`. `A` means success and `N` pulses `Nak_FB`.
+
+`Power_Off_FB` starts high. It changes only when the display answers the power command. A power press does not move the feedback by itself.

@@ -1,7 +1,15 @@
 #HELP_BEGIN
-Planar WallDirector video controller, including the VC4H-BP+.
+Planar WallDirector video controller.
 Protocol: Planar RPS and Video Controller RS232 User Manual 020-1332-00I.
+That manual covers every Planar video controller.
 This module has not been tried on a live controller.
+
+Current WallDirector VC models on this command set:
+VC4H-BP+, VC4-HSL, VC4-L F, VC4-L-F10G, VC8-L-C5G, and VC9H-BP+.
+Each model has four HDMI inputs.
+DisplayPort is on the VC4H-BP+, the VC4-L F, and the VC9H-BP+.
+VC4-HSL, VC4-L-F10G, and VC8-L-C5G are High Speed Link models.
+A DisplayPort press on a High Speed Link model is rejected.
 
 Wire To_Device and From_Device to a COM port, or to a TCP/IP Client.
 TCP and UDP port 57 use the same commands. Turn the port on in WallDirector
@@ -29,6 +37,7 @@ NO, FALSE, and 0 are off.
 HDMI 1 through 4 and DisplayPort send QCONFIG for the Controller parameter.
 Controller 1 sends QCONFIG=VC1.IN1 through VC1.IN4, and QCONFIG=VC1.DP.
 That sets the Big Picture source for the wall.
+Use HDMI 1 through 4 on a High Speed Link model.
 
 Preset 1 through 8 send PRESET.RECALL for that slot.
 Preset_Slot recalls any slot from 1 to 999 when the analog changes.

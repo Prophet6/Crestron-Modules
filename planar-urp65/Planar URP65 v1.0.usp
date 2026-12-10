@@ -16,6 +16,8 @@ Sources are HDMI.1, HDMI.2, HDMI.3, HDMI.4, DP, DP.2, and VGA.
 There is no USB-C input and no OPS input on this model.
 
 Reset_User_Settings sends RESET(USER). That clears user settings.
+
+Power_Off_FB starts high. Power feedback changes only when the display answers DISPLAY.POWER.
 #HELP_END
 
 /* COMPILER DIRECTIVES */
@@ -380,5 +382,7 @@ FUNCTION Main () {
 	LastBrightness = -1;
 	LastContrast = -1;
 	WaitForInitializationComplete();
+	Power_On_FB = 0;
+	Power_Off_FB = 1;
 	Ready = 1;
 }

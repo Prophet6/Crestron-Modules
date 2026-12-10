@@ -36,6 +36,8 @@ Any other MDC command can be sent with Raw_Command, Raw_Data, Send_Raw_Set, and 
 Send_Raw_Set sends one data byte. Send_Raw_Get sends a query.
 
 Poll_Enable asks for power, volume, mute, input, and picture size, one query each Poll_Interval.
+
+Power_Off_FB starts high. Power feedback changes only when the display answers the power command.
 #HELP_END
 
 /* COMPILER DIRECTIVES */
@@ -402,5 +404,7 @@ CHANGE Volume_Level {
 FUNCTION Main () {
 	LastVolume = -1;
 	WaitForInitializationComplete();
+	Power_On_FB = 0;
+	Power_Off_FB = 1;
 	Ready = 1;
 }

@@ -11,34 +11,41 @@
 [END]
 [BEGIN]
   ObjTp=Hd
-  Cmn1=Planar WallDirector video controller, including the VC4H-BP+.\\Protocol:
-  Cmn2=||1Planar RPS and Video Controller RS232 User Manual 020-1332-00I.
-  Cmn3=\\This module has not been tried on a live controller.\\\\Wire To_Device||1
-  Cmn4=and From_Device to a COM port, or to a TCP/IP Client.\\TCP and UDP||1
-  Cmn5=port 57 use the same commands. Turn the port on in WallDirector\\
-  Cmn6=Security Settings before using it. The service is raw TCP, not Telnet.
-  Cmn7=\\The manual's example address is 192.168.0.12. The live address||1
-  Cmn8=is on the\\controller front panel.\\\\RS-232 is 19200 baud, 8 data||1
-  Cmn9=bits, no parity, 1 stop bit, no flow control.\\The controller jack||1
-  Cmn10=is RJ45.\\Planar pin 3 is Tx, pin 6 is Rx, and pins 4 and 5 are||1
-  Cmn11=ground.\\Crestron COM pin 2 (Rx) goes to Planar pin 3.\\Crestron||1
-  Cmn12=COM pin 3 (Tx) goes to Planar pin 6.\\Crestron COM pin 5 goes to||1
-  Cmn13=Planar pin 4 or pin 5.\\\\Commands end with a carriage return. The||1
-  Cmn14=controller answers with a colon:\\SYSTEM.POWER=ON\\SYSTEM.POWER:
-  Cmn15=ON\\An action answers with @ACK. A rejected command answers with||1
-  Cmn16=^NAK.\\A bad command answers with !ERR and an error number.\\\\Power_Off_FB||1
-  Cmn17=starts high. Power feedback changes only when the controller\\answers||1
-  Cmn18=SYSTEM.POWER. ON, ENABLE, YES, TRUE, and 1 are on. OFF, DISABLE,\\
-  Cmn19=NO, FALSE, and 0 are off.\\\\HDMI 1 through 4 and DisplayPort send||1
-  Cmn20=QCONFIG for the Controller parameter.\\Controller 1 sends QCONFIG=VC1.
-  Cmn21=IN1 through VC1.IN4, and QCONFIG=VC1.DP.\\That sets the Big Picture||1
-  Cmn22=source for the wall.\\\\Preset 1 through 8 send PRESET.RECALL for||1
-  Cmn23=that slot.\\Preset_Slot recalls any slot from 1 to 999 when the||1
-  Cmn24=analog changes.\\Preset_Save stores the current layout in Preset_Slot.
-  Cmn25=\\Preset_Active_FB is 0 when no preset is active.\\Preset_Name is||1
-  Cmn26=the name of the active slot.\\\\Brightness is WALL.BRIGHTNESS, 0||1
-  Cmn27=to 100.\\Direct_Command sends one protocol line. Do not add a carriage||1
-  Cmn28=return.\\Last_Response is the last line received.
+  Cmn1=Planar WallDirector video controller.\\Protocol: Planar RPS and||1
+  Cmn2=Video Controller RS232 User Manual 020-1332-00I.\\That manual covers||1
+  Cmn3=every Planar video controller.\\This module has not been tried on||1
+  Cmn4=a live controller.\\\\Current WallDirector VC models on this command||1
+  Cmn5=set:\\VC4H-BP+, VC4-HSL, VC4-L F, VC4-L-F10G, VC8-L-C5G, and VC9H-
+  Cmn6=BP+.\\Each model has four HDMI inputs.\\DisplayPort is on the VC4H-
+  Cmn7=BP+, the VC4-L F, and the VC9H-BP+.\\VC4-HSL, VC4-L-F10G, and VC8-
+  Cmn8=L-C5G are High Speed Link models.\\A DisplayPort press on a High||1
+  Cmn9=Speed Link model is rejected.\\\\Wire To_Device and From_Device||1
+  Cmn10=to a COM port, or to a TCP/IP Client.\\TCP and UDP port 57 use the||1
+  Cmn11=same commands. Turn the port on in WallDirector\\Security Settings||1
+  Cmn12=before using it. The service is raw TCP, not Telnet.\\The manual's||1
+  Cmn13=example address is 192.168.0.12. The live address is on the\\controller||1
+  Cmn14=front panel.\\\\RS-232 is 19200 baud, 8 data bits, no parity, 1||1
+  Cmn15=stop bit, no flow control.\\The controller jack is RJ45.\\Planar||1
+  Cmn16=pin 3 is Tx, pin 6 is Rx, and pins 4 and 5 are ground.\\Crestron||1
+  Cmn17=COM pin 2 (Rx) goes to Planar pin 3.\\Crestron COM pin 3 (Tx) goes||1
+  Cmn18=to Planar pin 6.\\Crestron COM pin 5 goes to Planar pin 4 or pin||1
+  Cmn19=5.\\\\Commands end with a carriage return. The controller answers||1
+  Cmn20=with a colon:\\SYSTEM.POWER=ON\\SYSTEM.POWER:ON\\An action answers||1
+  Cmn21=with @ACK. A rejected command answers with ^NAK.\\A bad command||1
+  Cmn22=answers with !ERR and an error number.\\\\Power_Off_FB starts high.
+  Cmn23=||1Power feedback changes only when the controller\\answers SYSTEM.
+  Cmn24=POWER. ON, ENABLE, YES, TRUE, and 1 are on. OFF, DISABLE,\\NO, FALSE,||1
+  Cmn25=and 0 are off.\\\\HDMI 1 through 4 and DisplayPort send QCONFIG||1
+  Cmn26=for the Controller parameter.\\Controller 1 sends QCONFIG=VC1.IN1||1
+  Cmn27=through VC1.IN4, and QCONFIG=VC1.DP.\\That sets the Big Picture||1
+  Cmn28=source for the wall.\\Use HDMI 1 through 4 on a High Speed Link||1
+  Cmn29=model.\\\\Preset 1 through 8 send PRESET.RECALL for that slot.\\
+  Cmn30=Preset_Slot recalls any slot from 1 to 999 when the analog changes.
+  Cmn31=\\Preset_Save stores the current layout in Preset_Slot.\\Preset_Active_FB||1
+  Cmn32=is 0 when no preset is active.\\Preset_Name is the name of the active||1
+  Cmn33=slot.\\\\Brightness is WALL.BRIGHTNESS, 0 to 100.\\Direct_Command||1
+  Cmn34=sends one protocol line. Do not add a carriage return.\\Last_Response||1
+  Cmn35=is the last line received.
 [END]
 [BEGIN]
   ObjTp=Symbol

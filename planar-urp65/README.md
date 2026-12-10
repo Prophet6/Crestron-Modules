@@ -30,6 +30,8 @@ RS-232 answers while the display is in standby only when Power Down Mode is Netw
 
 `Poll_Enable` asks for power, source, volume, mute, brightness, contrast, and aspect, one query each `Poll_Interval` (default 5 seconds). Replies use a colon, for example `DISPLAY.POWER:ON`.
 
+`Power_Off_FB` starts high. It stays high until a `DISPLAY.POWER` reply. `ON` or `1` raises `Power_On_FB`. `OFF` or `0` raises `Power_Off_FB`. A power press does not change feedback by itself.
+
 ## Why the other Planar modules do not fit
 
 The QE, UltraRes Gen2, PS, Simplicity, and UltraLux modules in the user database are different products or different command formats. QE and UltraRes Gen2 use the same command language, but their source lists include OPS and they are built around four zones. URP65 has no OPS input. It does have VGA and a second DisplayPort (`DP.2`).
